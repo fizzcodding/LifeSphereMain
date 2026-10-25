@@ -5,7 +5,7 @@
 #include "compat.h"
 
 #define MIC_PORT I2S_NUM_1
-#define SPK_PORT I2S_NUM_0
+#define SPK_PORT I2S_NUM_0                        
 
 static String lineBuf;
 alignas(4) static uint8_t playBuf[PLAY_CHUNK];

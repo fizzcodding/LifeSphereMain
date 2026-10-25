@@ -1,421 +1,987 @@
+
 #include <Arduino.h>
 #include <Wire.h>
 #include <math.h>
-#include "driver/gpio.h"
 #include <Adafruit_PWMServoDriver.h>
 #include <BLEDevice.h>
 #include <BLEScan.h>
 #include <BLEAdvertisedDevice.h>
 
-#define BEACON_UUID "7a1f0001-5c3e-4b8a-9d2e-1f6b8c0a4e11"
+// ============================================================
+// HOLLOWROVER AUTONOMOUS FIRMWARE
+// Commands: AD, DD, MT, I
+// AD = Ackermann, DD = Differential, MT = Motor test, I = Info
+// No command is needed to start BLE hunting.
+// ============================================================
 
-#define PIN_RPWM_L 4
-#define PIN_LPWM_L 5
-#define PIN_RPWM_R 6
-#define PIN_LPWM_R 7
-#define PIN_SDA 8
-#define PIN_SCL 9
-#define PIN_TRIG 18
-#define PIN_ECHO 21
+// MOTOR PINS
+constexpr int PIN_RPWM_L = 4;
+constexpr int PIN_LPWM_L = 5;
+constexpr int PIN_RPWM_R = 6;
+constexpr int PIN_LPWM_R = 7;
 
-// BTS7960/IBT-2 active-HIGH enables. Drivers remain disabled at boot.
-#define PIN_EN_R_L 15
-#define PIN_EN_L_L 16
-#define PIN_EN_R_R 17
-#define PIN_EN_L_R 18
-#define MPU_ADDR 0x68
+constexpr int PIN_EN_L_R = 15;
+constexpr int PIN_EN_L_L = 16;
+constexpr int PIN_EN_R_R = 17;
+constexpr int PIN_EN_R_L = 14;
 
-#define PWM_FREQ 20000
-#define PWM_RES 8
-#define PWM_MAX 255
-#define CONTROL_PERIOD_MS 10
-#define WATCHDOG_MS 400
-#define SONAR_PERIOD_MS 100
-#define IMU_PERIOD_MS 10
-#define STOP_CM 28.0f
-#define CLEAR_CM 36.0f
-#define KMAX 2.5f
-#define DEADBAND 0.18f
-#define STEER_STEP_DEG 3.0f
-#define STEER_READY_DEG 4.0f
-#define ACCEL_STEP 0.025f
-#define DECEL_STEP 0.08f
+constexpr int MOTOR_DIR_L = 1;
+constexpr int MOTOR_DIR_R = 1;
 
-const float HALF_L = 0.120f;
-const float HALF_W = 0.100f;
-const float MAX_STEER_DEG = 55.0f;
-const float US_PER_DEG = 11.0f;
-const int SERVO_TRIM_US[4] = {0, 0, 0, 0};
-const int SERVO_DIR[4] = {1, 1, 1, 1};
-const float MOTOR_DIR_L = 1.0f;
-const float MOTOR_DIR_R = 1.0f;
+// I2C
+constexpr int PIN_SDA = 8;
+constexpr int PIN_SCL = 9;
 
-const float WX[4] = {HALF_L, HALF_L, -HALF_L, -HALF_L};
-const float WY[4] = {HALF_W, -HALF_W, HALF_W, -HALF_W};
+constexpr uint8_t PCA_ADDR = 0x40;
+constexpr uint8_t MPU_ADDR_1 = 0x68;
+constexpr uint8_t MPU_ADDR_2 = 0x69;
 
-const int PWM_PINS[4] = {PIN_RPWM_L, PIN_LPWM_L, PIN_RPWM_R, PIN_LPWM_R};
+// PCA9685 SERVO CHANNELS
+constexpr uint8_t SERVO_LEFT_CH = 0;
+constexpr uint8_t SERVO_RIGHT_CH = 1;
 
-Adafruit_PWMServoDriver pca(0x40, Wire);
-BLEScan* bleScan = nullptr;
+constexpr float SERVO_CENTER_DEG = 90.0f;
+constexpr float SERVO_MAX_OFFSET_DEG = 30.0f;
 
-volatile int8_t rssiBuf[32];
-volatile uint8_t rssiHead = 0;
-volatile uint8_t rssiTail = 0;
+constexpr bool SERVO_LEFT_REVERSED = false;
+constexpr bool SERVO_RIGHT_REVERSED = true;
 
-bool pcaOk = false;
-bool armed = false;
-bool blocked = false;
-int nearCount = 0;
-int cmdMode = 0;
-float cmdSpeed = 0.0f;
-float cmdCurv = 0.0f;
-uint32_t lastCmdMs = 0;
-float steerNow[4] = {0, 0, 0, 0};
-float sideNow[2] = {0, 0};
-uint32_t lastControl = 0;
-uint32_t lastSonar = 0;
-uint32_t lastImu = 0;
-float gyroBiasZ = 0.0f;
-float yawDeg = 0.0f;
-bool imuOk = false;
-uint32_t lastClear = 0;
+constexpr int SERVO_MIN_US = 500;
+constexpr int SERVO_MAX_US = 2500;
 
-class BeaconCb : public BLEAdvertisedDeviceCallbacks {
-  void onResult(BLEAdvertisedDevice advertisedDevice) {
-    if (!advertisedDevice.isAdvertisingService(BLEUUID(BEACON_UUID))) return;
-    uint8_t nx = (rssiHead + 1) & 31;
-    if (nx == rssiTail) return;
-    rssiBuf[rssiHead] = (int8_t)advertisedDevice.getRSSI();
-    rssiHead = nx;
-  }
+// ULTRASONIC
+constexpr int PIN_TRIG = 18;
+constexpr int PIN_ECHO = 12;
+
+constexpr float STOP_CM = 28.0f;
+constexpr float CLEAR_CM = 36.0f;
+
+// BLE BEACON
+const char *BEACON_UUID =
+    "7a1f0001-5c3e-4b8a-9d2e-1f6b8c0a4e11";
+
+const char *BEACON_NAME = "HollowRover-Beacon";
+
+constexpr uint32_t BEACON_LOST_MS = 2500;
+
+// NAVIGATION
+constexpr float HOMING_SPEED = 0.22f;
+constexpr float TURN_SPEED = 0.18f;
+constexpr float SEARCH_SPEED = 0.16f;
+
+constexpr float TARGET_RSSI = -48.0f;
+constexpr float TURN_TOLERANCE_DEG = 12.0f;
+constexpr float SWEEP_COMPLETE_DEG = 360.0f;
+
+constexpr float SPIN_YAW_SIGN = 1.0f;
+
+constexpr float WHEELBASE_M = 0.26f;
+constexpr float TRACK_M = 0.20f;
+
+constexpr uint32_t CONTROL_PERIOD_MS = 20;
+constexpr uint32_t TELEMETRY_PERIOD_MS = 250;
+constexpr uint32_t OBSTACLE_CLEAR_MS = 800;
+
+// MOTOR OUTPUT
+constexpr int PWM_MAX = 255;
+constexpr float MOTOR_DEADBAND = 0.10f;
+
+// ============================================================
+// GLOBAL STATE
+// ============================================================
+
+Adafruit_PWMServoDriver pca(PCA_ADDR, Wire);
+
+BLEScan *bleScan = nullptr;
+
+enum DriveMode {
+  MODE_ACKERMANN,
+  MODE_DIFFERENTIAL
 };
 
-void pwmWrite(int idx, int duty) {
-#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
-  ledcWrite(PWM_PINS[idx], duty);
-#else
-  ledcWrite(idx, duty);
-#endif
+enum NavState {
+  NAV_SEARCHING,
+  NAV_SWEEPING,
+  NAV_TURNING,
+  NAV_APPROACHING,
+  NAV_BLOCKED
+};
+
+DriveMode driveMode = MODE_DIFFERENTIAL;
+NavState navState = NAV_SEARCHING;
+
+bool pcaOk = false;
+bool imuOk = false;
+bool obstacleBlocked = false;
+
+volatile int latestRssi = -100;
+volatile uint32_t lastBeaconMs = 0;
+volatile bool beaconSeenFlag = false;
+
+float yawDeg = 0.0f;
+float gyroZBias = 0.0f;
+
+float bestRssi = -127.0f;
+float bestYaw = 0.0f;
+float sweepStartYaw = 0.0f;
+
+float currentLeft = 0.0f;
+float currentRight = 0.0f;
+
+uint32_t lastControlMs = 0;
+uint32_t lastTelemetryMs = 0;
+uint32_t lastImuMs = 0;
+uint32_t obstacleClearSince = 0;
+uint32_t lastSweepLegMs = 0;
+
+int sweepDirection = 1;
+float lastApproachRssi = -100.0f;
+
+// MOTOR TEST STATE
+bool motorTestActive = false;
+uint8_t motorTestPhase = 0;
+uint32_t motorTestPhaseMs = 0;
+
+uint8_t mpuAddress = MPU_ADDR_1;
+
+// ============================================================
+// HELPERS
+// ============================================================
+
+float clampFloat(float value, float low, float high) {
+  if (value < low) return low;
+  if (value > high) return high;
+  return value;
 }
 
-void pwmInit() {
-  for (int i = 0; i < 4; i++) {
-#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
-    ledcAttach(PWM_PINS[i], PWM_FREQ, PWM_RES);
-#else
-    ledcSetup(i, PWM_FREQ, PWM_RES);
-    ledcAttachPin(PWM_PINS[i], i);
-#endif
-    pwmWrite(i, 0);
+float wrap180(float angle) {
+  while (angle > 180.0f) angle -= 360.0f;
+  while (angle < -180.0f) angle += 360.0f;
+  return angle;
+}
+
+bool beaconFresh() {
+  return beaconSeenFlag &&
+         (uint32_t)(millis() - lastBeaconMs) <= BEACON_LOST_MS;
+}
+
+const char *modeName() {
+  return driveMode == MODE_ACKERMANN ? "AD" : "DD";
+}
+
+const char *stateName() {
+  switch (navState) {
+    case NAV_SEARCHING:   return "SEARCH";
+    case NAV_SWEEPING:    return "SWEEP";
+    case NAV_TURNING:     return "TURN";
+    case NAV_APPROACHING: return "APPROACH";
+    case NAV_BLOCKED:     return "BLOCKED";
   }
+
+  return "UNKNOWN";
 }
 
-void driveSide(int side, float s) {
-  float a = fabsf(s);
-  int duty = 0;
-  if (a > 0.02f) duty = (int)((DEADBAND + a * (1.0f - DEADBAND)) * PWM_MAX);
-  duty = constrain(duty, 0, PWM_MAX);
-  int r = side * 2;
-  int l = side * 2 + 1;
-  if (s >= 0.0f) {
-    pwmWrite(l, 0);
-    pwmWrite(r, duty);
-  } else {
-    pwmWrite(r, 0);
-    pwmWrite(l, duty);
-  }
-}
-
+// ============================================================
+// MOTOR DRIVER: BTS7960 / IBT-2 STYLE
+// ============================================================
 
 void setDriverEnable(bool enabled) {
-  uint8_t level = enabled ? HIGH : LOW;
-  digitalWrite(PIN_EN_R_L, level);
+  int level = enabled ? HIGH : LOW;
+
+  digitalWrite(PIN_EN_L_R, level);
   digitalWrite(PIN_EN_L_L, level);
   digitalWrite(PIN_EN_R_R, level);
-  digitalWrite(PIN_EN_L_R, level);
+  digitalWrite(PIN_EN_R_L, level);
 }
 
-bool mpuWriteReg(uint8_t reg, uint8_t value) {
-  Wire.beginTransmission(MPU_ADDR);
-  Wire.write(reg);
-  Wire.write(value);
-  return Wire.endTransmission() == 0;
+void setMotorRaw(int pinForward, int pinReverse, float speed) {
+  speed = clampFloat(speed, -1.0f, 1.0f);
+
+  if (fabsf(speed) < MOTOR_DEADBAND) {
+    analogWrite(pinForward, 0);
+    analogWrite(pinReverse, 0);
+    return;
+  }
+
+  int duty = (int)(fabsf(speed) * PWM_MAX);
+  duty = constrain(duty, 0, PWM_MAX);
+
+  if (speed > 0.0f) {
+    analogWrite(pinReverse, 0);
+    analogWrite(pinForward, duty);
+  } else {
+    analogWrite(pinForward, 0);
+    analogWrite(pinReverse, duty);
+  }
 }
 
-bool mpuReadBytes(uint8_t reg, uint8_t *dst, size_t count) {
-  Wire.beginTransmission(MPU_ADDR);
-  Wire.write(reg);
-  if (Wire.endTransmission(false) != 0) return false;
-  size_t got = Wire.requestFrom((int)MPU_ADDR, (int)count, (int)true);
-  if (got != count) return false;
-  for (size_t i = 0; i < count; i++) dst[i] = Wire.read();
+void driveSide(int side, float speed) {
+  if (side == 0) {
+    setMotorRaw(PIN_RPWM_L, PIN_LPWM_L,
+                speed * MOTOR_DIR_L);
+  } else {
+    setMotorRaw(PIN_RPWM_R, PIN_LPWM_R,
+                speed * MOTOR_DIR_R);
+  }
+}
+
+void stopMotors() {
+  currentLeft = 0.0f;
+  currentRight = 0.0f;
+
+  driveSide(0, 0.0f);
+  driveSide(1, 0.0f);
+}
+
+float slew(float current, float target) {
+  constexpr float MAX_STEP = 0.035f;
+
+  if (target > current + MAX_STEP) return current + MAX_STEP;
+  if (target < current - MAX_STEP) return current - MAX_STEP;
+
+  return target;
+}
+
+// ============================================================
+// PCA9685 AND ACKERMANN STEERING
+// ============================================================
+
+uint16_t microsecondsToTicks(int us) {
+  return (uint16_t)((uint32_t)us * 4096UL / 20000UL);
+}
+
+void writeServoDegrees(uint8_t channel, float degrees,
+                       bool reversed) {
+  degrees = clampFloat(degrees, 0.0f, 180.0f);
+
+  if (reversed) degrees = 180.0f - degrees;
+
+  int pulseUs = SERVO_MIN_US +
+      (int)((SERVO_MAX_US - SERVO_MIN_US) * degrees / 180.0f);
+
+  pca.setPWM(channel, 0, microsecondsToTicks(pulseUs));
+}
+
+void centerSteering() {
+  if (!pcaOk) return;
+
+  writeServoDegrees(SERVO_LEFT_CH, SERVO_CENTER_DEG,
+                    SERVO_LEFT_REVERSED);
+
+  writeServoDegrees(SERVO_RIGHT_CH, SERVO_CENTER_DEG,
+                    SERVO_RIGHT_REVERSED);
+}
+
+void setAckermannSteering(float steer) {
+  if (!pcaOk) return;
+
+  steer = clampFloat(steer, -1.0f, 1.0f);
+
+  float steeringAngle = steer * SERVO_MAX_OFFSET_DEG;
+  float leftAngle = SERVO_CENTER_DEG + steeringAngle;
+  float rightAngle = SERVO_CENTER_DEG + steeringAngle;
+
+  if (fabsf(steeringAngle) > 0.5f) {
+    float roadWheelRad = fabsf(steeringAngle) * DEG_TO_RAD;
+    float radius = WHEELBASE_M / tanf(roadWheelRad);
+
+    float innerRad = atanf(
+        WHEELBASE_M / fmaxf(0.05f, radius - TRACK_M / 2.0f));
+
+    float outerRad = atanf(
+        WHEELBASE_M / (radius + TRACK_M / 2.0f));
+
+    float innerDeg = innerRad * RAD_TO_DEG;
+    float outerDeg = outerRad * RAD_TO_DEG;
+
+    if (steeringAngle > 0.0f) {
+      leftAngle = SERVO_CENTER_DEG + innerDeg;
+      rightAngle = SERVO_CENTER_DEG + outerDeg;
+    } else {
+      leftAngle = SERVO_CENTER_DEG - outerDeg;
+      rightAngle = SERVO_CENTER_DEG - innerDeg;
+    }
+  }
+
+  writeServoDegrees(SERVO_LEFT_CH, leftAngle,
+                    SERVO_LEFT_REVERSED);
+
+  writeServoDegrees(SERVO_RIGHT_CH, rightAngle,
+                    SERVO_RIGHT_REVERSED);
+}
+
+bool initPCA() {
+  if (!pca.begin()) return false;
+
+  pca.setPWMFreq(50);
+  delay(20);
+
   return true;
 }
 
-int16_t be16(const uint8_t *p) {
-  return (int16_t)(((uint16_t)p[0] << 8) | p[1]);
+// ============================================================
+// MPU6050
+// ============================================================
+
+bool mpuWrite(uint8_t reg, uint8_t value) {
+  Wire.beginTransmission(mpuAddress);
+  Wire.write(reg);
+  Wire.write(value);
+
+  return Wire.endTransmission() == 0;
 }
 
-void imuInit() {
-  // MPU6050 at 0x68, ±250 degrees/s, filtered gyro.
-  imuOk = mpuWriteReg(0x6B, 0x00) &&
-          mpuWriteReg(0x1B, 0x00) &&
-          mpuWriteReg(0x1A, 0x03);
-  Serial.printf("BOOT,MPU6050,%s\n", imuOk ? "OK" : "FAIL");
-  if (!imuOk) return;
+bool mpuReadBytes(uint8_t reg, uint8_t *buffer, uint8_t count) {
+  Wire.beginTransmission(mpuAddress);
+  Wire.write(reg);
 
-  // Keep the rover stationary during this startup bias measurement.
-  double sum = 0.0;
+  if (Wire.endTransmission(false) != 0) return false;
+
+  uint8_t received = Wire.requestFrom(mpuAddress, count);
+  if (received != count) return false;
+
+  for (uint8_t i = 0; i < count; i++) {
+    buffer[i] = Wire.read();
+  }
+
+  return true;
+}
+
+bool initMPUAt(uint8_t address) {
+  mpuAddress = address;
+
+  Wire.beginTransmission(mpuAddress);
+  if (Wire.endTransmission() != 0) return false;
+
+  if (!mpuWrite(0x6B, 0x00)) return false;
+  if (!mpuWrite(0x1B, 0x00)) return false;
+  if (!mpuWrite(0x1C, 0x00)) return false;
+
+  delay(100);
+
+  uint8_t id = 0;
+  if (!mpuReadBytes(0x75, &id, 1)) return false;
+
+  return true;
+}
+
+bool readGyroZ(float &gyroZ) {
+  uint8_t data[2];
+
+  if (!mpuReadBytes(0x47, data, 2)) return false;
+
+  int16_t raw = (int16_t)(((uint16_t)data[0] << 8) | data[1]);
+  gyroZ = (float)raw / 131.0f;
+
+  return true;
+}
+
+void calibrateGyro() {
+  Serial.println("Calibrating gyro; keep rover still.");
+
+  float total = 0.0f;
   int valid = 0;
-  for (int i = 0; i < 150; i++) {
-    uint8_t raw[14];
-    if (mpuReadBytes(0x3B, raw, sizeof(raw))) {
-      sum += be16(raw + 12) / 131.0; // gyro Z in deg/s
+
+  for (int i = 0; i < 400; i++) {
+    float z;
+
+    if (readGyroZ(z)) {
+      total += z;
       valid++;
     }
-    delay(10);
+
+    delay(5);
   }
-  if (valid > 0) gyroBiasZ = (float)(sum / valid);
-  Serial.printf("BOOT,GYRO_BIAS,%.4f\n", gyroBiasZ);
+
+  if (valid > 0) gyroZBias = total / valid;
+
+  yawDeg = 0.0f;
+  lastImuMs = millis();
+
+  Serial.printf("GYRO BIAS %.3f deg/s\n", gyroZBias);
 }
 
-void imuStep(uint32_t now) {
-  static uint32_t previousMs = 0;
+void updateIMU() {
   if (!imuOk) return;
-  uint8_t raw[14];
-  if (!mpuReadBytes(0x3B, raw, sizeof(raw))) return;
-  float rateZ = be16(raw + 12) / 131.0f - gyroBiasZ;
-  if (previousMs != 0) {
-    float dt = (now - previousMs) / 1000.0f;
-    if (dt > 0.0f && dt < 0.1f) yawDeg += rateZ * dt;
-  }
-  previousMs = now;
-  Serial.printf("G,%.2f\n", yawDeg);
+
+  uint32_t now = millis();
+  uint32_t elapsed = now - lastImuMs;
+
+  if (elapsed < 5) return;
+
+  lastImuMs = now;
+
+  float gyroZ;
+
+  if (!readGyroZ(gyroZ)) return;
+
+  yawDeg += (gyroZ - gyroZBias) * (elapsed / 1000.0f);
 }
 
-void servoWrite(int i, float deg) {
-  float us = 1500.0f + SERVO_TRIM_US[i] + SERVO_DIR[i] * deg * US_PER_DEG;
-  us = constrain(us, 700.0f, 2300.0f);
-  pca.writeMicroseconds(i, (uint16_t)us);
-}
-
-void steerInit() {
-  Wire.begin(PIN_SDA, PIN_SCL);
-  Wire.beginTransmission(0x40);
-  pcaOk = (Wire.endTransmission() == 0);
-  Serial.printf("BOOT,PCA9685,%s\n", pcaOk ? "OK" : "FAIL");
-  if (!pcaOk) return;
-  Wire.setClock(400000);
-  pca.reset();
-  delay(10);
-  pca.setOscillatorFrequency(27000000);
-  pca.setPWMFreq(50);
-  for (int i = 0; i < 4; i++) servoWrite(i, 0.0f);
-}
-
-void wheelKin(float cx, float cy, int i, float omega, float &angDeg, float &spd) {
-  float rx = WX[i] - cx;
-  float ry = WY[i] - cy;
-  float vx = -omega * ry;
-  float vy = omega * rx;
-  float mag = sqrtf(vx * vx + vy * vy);
-  float a = atan2f(vy, vx);
-  float dir = 1.0f;
-  if (a > HALF_PI) {
-    a -= PI;
-    dir = -1.0f;
-  } else if (a < -HALF_PI) {
-    a += PI;
-    dir = -1.0f;
-  }
-  angDeg = a * RAD_TO_DEG;
-  spd = dir * mag;
-}
-
-void computeTargets(int mode, float cmd, float k, float ang[4], float spd[4]) {
-  if (mode == 1) {
-    for (int i = 0; i < 4; i++) wheelKin(0.0f, 0.0f, i, 1.0f, ang[i], spd[i]);
-  } else if (fabsf(k) < 0.02f) {
-    for (int i = 0; i < 4; i++) {
-      ang[i] = 0.0f;
-      spd[i] = 1.0f;
-    }
-  } else {
-    float R = 1.0f / k;
-    for (int i = 0; i < 4; i++) wheelKin(0.0f, R, i, k, ang[i], spd[i]);
-  }
-  float m = 0.0f;
-  for (int i = 0; i < 4; i++) {
-    if (fabsf(spd[i]) > m) m = fabsf(spd[i]);
-    if (ang[i] > MAX_STEER_DEG) ang[i] = MAX_STEER_DEG;
-    if (ang[i] < -MAX_STEER_DEG) ang[i] = -MAX_STEER_DEG;
-  }
-  for (int i = 0; i < 4; i++) spd[i] = (m > 1e-6f) ? spd[i] / m * cmd : 0.0f;
-}
-
-float slew(float cur, float tgt) {
-  float step = fabsf(tgt) < fabsf(cur) ? DECEL_STEP : ACCEL_STEP;
-  float d = tgt - cur;
-  if (d > step) d = step;
-  if (d < -step) d = -step;
-  return cur + d;
-}
-
-void controlStep() {
-  float cs = cmdSpeed;
-  bool commandFresh = (millis() - lastCmdMs) <= WATCHDOG_MS;
-  bool motorPermit = armed && commandFresh && pcaOk && imuOk;
-  setDriverEnable(motorPermit);
-  if (!motorPermit) cs = 0.0f;
-  if (cmdMode == 0 && cs > 0.0f && blocked) cs = 0.0f;
-  float ang[4];
-  float spd[4];
-  computeTargets(cmdMode, cs, cmdCurv, ang, spd);
-  if (pcaOk) {
-    for (int i = 0; i < 4; i++) {
-      float d = ang[i] - steerNow[i];
-      if (d > STEER_STEP_DEG) d = STEER_STEP_DEG;
-      if (d < -STEER_STEP_DEG) d = -STEER_STEP_DEG;
-      steerNow[i] += d;
-      servoWrite(i, steerNow[i]);
-    }
-  }
-  bool ready = pcaOk;
-  for (int i = 0; i < 4 && ready; i++) {
-    if (fabsf(ang[i] - steerNow[i]) > STEER_READY_DEG) ready = false;
-  }
-  float tl = 0.0f;
-  float tr = 0.0f;
-  if (ready) {
-    tl = (spd[0] + spd[2]) * 0.5f * MOTOR_DIR_L;
-    tr = (spd[1] + spd[3]) * 0.5f * MOTOR_DIR_R;
-  }
-  sideNow[0] = slew(sideNow[0], tl);
-  sideNow[1] = slew(sideNow[1], tr);
-  driveSide(0, sideNow[0]);
-  driveSide(1, sideNow[1]);
-}
+// ============================================================
+// ULTRASONIC
+// ============================================================
 
 float readSonarCm() {
   digitalWrite(PIN_TRIG, LOW);
   delayMicroseconds(3);
+
   digitalWrite(PIN_TRIG, HIGH);
   delayMicroseconds(10);
   digitalWrite(PIN_TRIG, LOW);
-  unsigned long us = pulseIn(PIN_ECHO, HIGH, 12000);
-  if (us == 0) return 999.0f;
-  return us / 58.0f;
+
+  unsigned long duration = pulseIn(PIN_ECHO, HIGH, 25000UL);
+
+  if (duration == 0) return 999.0f;
+
+  float cm = duration / 58.0f;
+
+  if (cm < 2.0f) return 999.0f;
+
+  return cm;
 }
 
-void sonarStep() {
+void updateObstacle() {
+  static uint32_t lastSonarMs = 0;
+  static int nearCount = 0;
+
+  uint32_t now = millis();
+
+  if (now - lastSonarMs < 80) return;
+  lastSonarMs = now;
+
   float cm = readSonarCm();
+
   if (cm < STOP_CM) {
-    if (nearCount < 3) nearCount++;
+    nearCount++;
+
+    if (nearCount >= 2) {
+      obstacleBlocked = true;
+      obstacleClearSince = 0;
+    }
   } else if (cm > CLEAR_CM) {
     nearCount = 0;
-  }
-  blocked = nearCount >= 2;
-  Serial.printf("U,%.1f,%d\n", cm, blocked ? 1 : 0);
-}
 
-void drainRssi() {
-  while (rssiTail != rssiHead) {
-    int r = rssiBuf[rssiTail];
-    rssiTail = (rssiTail + 1) & 31;
-    Serial.printf("B,%d\n", r);
-  }
-}
+    if (obstacleBlocked) {
+      if (obstacleClearSince == 0) {
+        obstacleClearSince = now;
+      }
 
-void handleLine(char* line) {
-  if (line[0] == 'C') {
-    int m;
-    float s;
-    float k;
-    if (sscanf(line, "C,%d,%f,%f", &m, &s, &k) == 3) {
-      cmdMode = (m == 1) ? 1 : 0;
-      cmdSpeed = constrain(s, -1.0f, 1.0f);
-      cmdCurv = constrain(k, -KMAX, KMAX);
-      lastCmdMs = millis();
+      if (now - obstacleClearSince >= OBSTACLE_CLEAR_MS) {
+        obstacleBlocked = false;
+        obstacleClearSince = 0;
+      }
     }
-  } else if (line[0] == 'S') {
-    cmdSpeed = 0.0f;
-    lastCmdMs = millis();
-  } else if (line[0] == 'A') {
-    int a;
-    if (sscanf(line, "A,%d", &a) == 1) {
-      armed = (a == 1) && pcaOk && imuOk;
-      cmdSpeed = 0.0f;
+  } else {
+    nearCount = 0;
+
+    if (obstacleBlocked) obstacleClearSince = 0;
+  }
+}
+
+// ============================================================
+// BLE SCANNING
+// One-second scan windows restart automatically. Duplicate reports
+// are enabled so RSSI keeps updating without pressing RESET.
+// ============================================================
+
+void onScanComplete(BLEScanResults results);
+
+class BeaconCallbacks : public BLEAdvertisedDeviceCallbacks {
+  void onResult(BLEAdvertisedDevice device) override {
+    bool uuidMatch = false;
+    bool nameMatch = false;
+
+    if (device.haveServiceUUID()) {
+      uuidMatch = device.isAdvertisingService(BLEUUID(BEACON_UUID));
+    }
+
+    if (device.haveName()) {
+      String receivedName = device.getName();
+      String expectedName = BEACON_NAME;
+      receivedName.trim();
+      nameMatch = receivedName.equalsIgnoreCase(expectedName);
+    }
+
+    // Fallback for library versions whose toString() includes fields
+    // not exposed by haveName()/haveServiceUUID().
+    if (!uuidMatch && !nameMatch) {
+      String payload = String(device.toString().c_str());
+      payload.toLowerCase();
+      String expectedUuid = String(BEACON_UUID);
+      String expectedName = String(BEACON_NAME);
+      expectedUuid.toLowerCase();
+      expectedName.toLowerCase();
+      uuidMatch = payload.indexOf(expectedUuid) >= 0;
+      nameMatch = payload.indexOf(expectedName) >= 0;
+    }
+
+    if (!uuidMatch && !nameMatch) return;
+
+    latestRssi = device.getRSSI();
+    lastBeaconMs = millis();
+    beaconSeenFlag = true;
+  }
+};
+
+BeaconCallbacks beaconCallbacks;
+
+void onScanComplete(BLEScanResults results) {
+  (void)results;
+  if (bleScan != nullptr) {
+    bleScan->clearResults();
+    bleScan->start(1, onScanComplete, false);
+  }
+}
+
+void initBLE() {
+  BLEDevice::init("HollowRover");
+
+  bleScan = BLEDevice::getScan();
+  if (bleScan == nullptr) {
+    Serial.println("BLE scan init FAILED.");
+    return;
+  }
+
+  // true = request duplicate advertisements so RSSI refreshes continuously.
+  bleScan->setAdvertisedDeviceCallbacks(&beaconCallbacks, true);
+  bleScan->setActiveScan(true);
+  bleScan->setInterval(100);
+  bleScan->setWindow(80);
+
+  bool started = bleScan->start(1, onScanComplete, false);
+  Serial.printf("BLE scan start: %s\n", started ? "OK" : "FAILED");
+}
+
+// ============================================================
+// MOTOR DIAGNOSTIC TEST: MT
+// Lift wheels before running this test.
+// ============================================================
+
+void startMotorTest() {
+  if (motorTestActive) {
+    Serial.println("Motor test already running.");
+    return;
+  }
+
+  motorTestActive = true;
+  motorTestPhase = 0;
+  motorTestPhaseMs = millis();
+
+  stopMotors();
+  setDriverEnable(true);
+
+  Serial.println("MOTOR TEST START (50% PWM, 1.5 s per phase)");
+  Serial.println("Phase 1: LEFT forward; lift wheels and keep clear.");
+}
+
+void motorTestStep() {
+  if (!motorTestActive) return;
+
+  uint32_t now = millis();
+
+  if (now - motorTestPhaseMs >= 1500) {
+    motorTestPhase++;
+    motorTestPhaseMs = now;
+
+    stopMotors();
+
+    if (motorTestPhase >= 4) {
+      motorTestActive = false;
       setDriverEnable(false);
-      lastCmdMs = millis();
-      Serial.printf("STATUS,ARMED,%d\n", armed ? 1 : 0);
+
+      Serial.println("MOTOR TEST COMPLETE");
+      return;
     }
+
+    Serial.printf("Motor test phase %u\n", motorTestPhase + 1);
+  }
+
+  switch (motorTestPhase) {
+    case 0:
+      currentLeft = 0.50f;
+      driveSide(0, currentLeft);
+      break;
+
+    case 1:
+      currentLeft = -0.50f;
+      driveSide(0, currentLeft);
+      break;
+
+    case 2:
+      currentRight = 0.50f;
+      driveSide(1, currentRight);
+      break;
+
+    case 3:
+      currentRight = -0.50f;
+      driveSide(1, currentRight);
+      break;
   }
 }
 
-void pollSerial() {
-  static char buf[64];
-  static int n = 0;
+// ============================================================
+// MODE SWITCHING AND SERIAL COMMANDS
+// ============================================================
+
+void selectMode(DriveMode requested) {
+  if (requested == MODE_ACKERMANN && !pcaOk) {
+    driveMode = MODE_DIFFERENTIAL;
+    Serial.println("PCA unavailable: DD selected.");
+    return;
+  }
+
+  driveMode = requested;
+
+  if (driveMode == MODE_ACKERMANN) centerSteering();
+
+  Serial.printf("MODE %s\n", modeName());
+}
+
+void handleSerial() {
+  static String line;
+
   while (Serial.available()) {
     char c = (char)Serial.read();
-    if (c == '\n' || c == '\r') {
-      if (n > 0) {
-        buf[n] = 0;
-        handleLine(buf);
+
+    if (c == '\r') continue;
+
+    if (c == '\n') {
+      line.trim();
+      line.toUpperCase();
+
+      if (line == "AD") {
+        selectMode(MODE_ACKERMANN);
+      } else if (line == "DD") {
+        selectMode(MODE_DIFFERENTIAL);
+      } else if (line == "MT") {
+        startMotorTest();
+      } else if (line == "I") {
+        Serial.printf(
+            "MODE=%s STATE=%s PCA=%d MPU=%d BLE=%d "
+            "RSSI=%d YAW=%.1f BLOCKED=%d L=%.2f R=%.2f\n",
+            modeName(), stateName(), pcaOk, imuOk,
+            beaconFresh(), (int)latestRssi, yawDeg,
+            obstacleBlocked, currentLeft, currentRight);
+      } else if (line.length() > 0) {
+        Serial.println("Commands: AD, DD, MT, I");
       }
-      n = 0;
-    } else if (n < (int)sizeof(buf) - 1) {
-      buf[n++] = c;
+
+      line = "";
+    } else if (line.length() < 32) {
+      line += c;
     }
   }
 }
 
-void bleStart() {
-  BLEDevice::init("");
-  bleScan = BLEDevice::getScan();
-  bleScan->setAdvertisedDeviceCallbacks(new BeaconCb(), true);
-  bleScan->setActiveScan(false);
-  bleScan->setInterval(100);
-  bleScan->setWindow(99);
-  bleScan->start(0, nullptr, false);
-  Serial.println("BOOT,BLE,SCANNING");
+// ============================================================
+// AUTONOMOUS NAVIGATION
+// ============================================================
+
+void beginSweep() {
+  navState = NAV_SWEEPING;
+  sweepStartYaw = yawDeg;
+  bestYaw = yawDeg;
+  bestRssi = -127.0f;
+  sweepDirection = 1;
+  lastSweepLegMs = millis();
+
+  Serial.println("BEACON FOUND: starting autonomous hunt.");
 }
+
+void updateBestBeaconDirection() {
+  int rssi = latestRssi;
+
+  if (beaconFresh() && rssi > bestRssi) {
+    bestRssi = (float)rssi;
+    bestYaw = yawDeg;
+  }
+}
+
+void setDifferential(float left, float right) {
+  currentLeft = slew(currentLeft, left);
+  currentRight = slew(currentRight, right);
+
+  driveSide(0, currentLeft);
+  driveSide(1, currentRight);
+}
+
+void executeDifferentialTurn(float direction, float speed) {
+  float turn = clampFloat(direction, -1.0f, 1.0f) * speed;
+  setDifferential(-turn, turn);
+}
+
+void executeAckermannDrive(float speed, float steer) {
+  if (!pcaOk) {
+    setDifferential(speed, speed);
+    return;
+  }
+
+  setAckermannSteering(steer);
+
+  currentLeft = slew(currentLeft, speed);
+  currentRight = slew(currentRight, speed);
+
+  driveSide(0, currentLeft);
+  driveSide(1, currentRight);
+}
+
+void stopForObstacle() {
+  stopMotors();
+
+  if (pcaOk) centerSteering();
+
+  navState = NAV_BLOCKED;
+}
+
+void updateNavigation() {
+  bool found = beaconFresh();
+
+  if (obstacleBlocked) {
+    stopForObstacle();
+    return;
+  }
+
+  if (navState == NAV_BLOCKED) {
+    navState = found ? NAV_SWEEPING : NAV_SEARCHING;
+
+    if (found) {
+      sweepStartYaw = yawDeg;
+      bestRssi = -127.0f;
+      bestYaw = yawDeg;
+    }
+
+    return;
+  }
+
+  if (!found) {
+    navState = NAV_SEARCHING;
+    stopMotors();
+    return;
+  }
+
+  if (navState == NAV_SEARCHING) beginSweep();
+
+  updateBestBeaconDirection();
+
+  switch (navState) {
+    case NAV_SEARCHING:
+      break;
+
+    case NAV_SWEEPING: {
+      float progress = fabsf(yawDeg - sweepStartYaw);
+
+      if (progress >= SWEEP_COMPLETE_DEG) {
+        navState = NAV_TURNING;
+
+        Serial.printf(
+            "SWEEP DONE | BEST RSSI %.0f | YAW %.1f\n",
+            bestRssi, bestYaw);
+
+        break;
+      }
+
+      if (driveMode == MODE_DIFFERENTIAL) {
+        executeDifferentialTurn(
+            (float)sweepDirection, TURN_SPEED);
+      } else {
+        if (millis() - lastSweepLegMs > 3000) {
+          sweepDirection *= -1;
+          lastSweepLegMs = millis();
+        }
+
+        executeAckermannDrive(
+            SEARCH_SPEED, (float)sweepDirection * 0.65f);
+      }
+
+      break;
+    }
+
+    case NAV_TURNING: {
+      float error = wrap180(bestYaw - yawDeg);
+
+      if (fabsf(error) <= TURN_TOLERANCE_DEG) {
+        navState = NAV_APPROACHING;
+        lastApproachRssi = (float)latestRssi;
+        break;
+      }
+
+      float direction =
+          (error * SPIN_YAW_SIGN >= 0.0f) ? 1.0f : -1.0f;
+
+      if (driveMode == MODE_DIFFERENTIAL) {
+        executeDifferentialTurn(direction, TURN_SPEED);
+      } else {
+        float steer = clampFloat(error / 45.0f, -1.0f, 1.0f);
+        executeAckermannDrive(SEARCH_SPEED, steer);
+      }
+
+      break;
+    }
+
+    case NAV_APPROACHING: {
+      int rssi = latestRssi;
+
+      if (rssi >= TARGET_RSSI) {
+        stopMotors();
+        if (pcaOk) centerSteering();
+        break;
+      }
+
+      float error = wrap180(bestYaw - yawDeg);
+
+      if (driveMode == MODE_DIFFERENTIAL) {
+        float turn = clampFloat(error / 90.0f, -0.7f, 0.7f);
+
+        float left = HOMING_SPEED - turn;
+        float right = HOMING_SPEED + turn;
+
+        float peak = fmaxf(fabsf(left), fabsf(right));
+
+        if (peak > 1.0f) {
+          left /= peak;
+          right /= peak;
+        }
+
+        setDifferential(left, right);
+      } else {
+        float steer = clampFloat(error / 45.0f, -1.0f, 1.0f);
+        executeAckermannDrive(HOMING_SPEED, steer);
+      }
+
+      if (rssi < lastApproachRssi - 8.0f) {
+        navState = NAV_SWEEPING;
+        sweepStartYaw = yawDeg;
+        bestRssi = (float)rssi;
+        bestYaw = yawDeg;
+      }
+
+      lastApproachRssi = (float)rssi;
+      break;
+    }
+
+    case NAV_BLOCKED:
+      stopMotors();
+      break;
+  }
+}
+
+// ============================================================
+// SERIAL TELEMETRY
+// Continuous RSSI + distance + state + hardware status.
+// ============================================================
+
+void printTelemetry() {
+  uint32_t now = millis();
+
+  if (now - lastTelemetryMs < TELEMETRY_PERIOD_MS) return;
+  lastTelemetryMs = now;
+
+  bool visible = beaconFresh();
+  float dist = readSonarCm();
+
+  Serial.printf(
+      "RSSI %s | DIST %s | BLK %d | %-8s | "
+      "PCA %s MPU %s BLE %s | MODE %s | "
+      "L %.2f R %.2f\n",
+      visible ? String((int)latestRssi).c_str() : "no beacon",
+      dist < 900.0f ? String(dist, 1).c_str() : "none",
+      obstacleBlocked ? 1 : 0,
+      stateName(),
+      pcaOk ? "ok" : "fail",
+      imuOk ? "ok" : "fail",
+      visible ? "ok" : "searching",
+      modeName(),
+      currentLeft,
+      currentRight
+  );
+}
+
+// ============================================================
+// SETUP
+// ============================================================
 
 void setup() {
   Serial.begin(115200);
-  delay(300);
-  pinMode(PIN_TRIG, OUTPUT);
-  digitalWrite(PIN_TRIG, LOW);
-  pinMode(PIN_ECHO, INPUT);
-  pinMode(PIN_EN_R_L, OUTPUT);
+  delay(500);
+
+  pinMode(PIN_RPWM_L, OUTPUT);
+  pinMode(PIN_LPWM_L, OUTPUT);
+  pinMode(PIN_RPWM_R, OUTPUT);
+  pinMode(PIN_LPWM_R, OUTPUT);
+
+  pinMode(PIN_EN_L_R, OUTPUT);
   pinMode(PIN_EN_L_L, OUTPUT);
   pinMode(PIN_EN_R_R, OUTPUT);
-  pinMode(PIN_EN_L_R, OUTPUT);
+  pinMode(PIN_EN_R_L, OUTPUT);
+
+  pinMode(PIN_TRIG, OUTPUT);
+  pinMode(PIN_ECHO, INPUT);
+
   setDriverEnable(false);
-  pwmInit();
-  steerInit();
-  imuInit();
-  bleStart();
-  Serial.println("BOOT,MOTOR,READY");
+  stopMotors();
+
+  Wire.begin(PIN_SDA, PIN_SCL);
+  Wire.setClock(400000);
+
+  Serial.println();
+  Serial.println("=== HollowRover Autonomous Firmware ===");
+
+  pcaOk = initPCA();
+  Serial.printf("PCA9685: %s\n", pcaOk ? "OK" : "NOT FOUND");
+
+  if (initMPUAt(MPU_ADDR_1)) {
+    imuOk = true;
+  } else if (initMPUAt(MPU_ADDR_2)) {
+    imuOk = true;
+  }
+
+  Serial.printf("MPU6050: %s\n", imuOk ? "OK" : "NOT FOUND");
+
+  if (imuOk) calibrateGyro();
+
+  driveMode = pcaOk ? MODE_ACKERMANN : MODE_DIFFERENTIAL;
+
+  if (pcaOk) centerSteering();
+
+  Serial.printf("Initial mode: %s\n", modeName());
+
+  initBLE();
+
+  setDriverEnable(true);
+
+  lastControlMs = millis();
+  lastTelemetryMs = millis();
+  lastImuMs = millis();
+
+  Serial.println("AUTONOMOUS HUNT READY");
+  Serial.println("Commands: AD, DD, MT, I");
+  Serial.println("MT tests motors independently of BLE/MPU navigation; wheels must be lifted.");
 }
 
+// ============================================================
+// LOOP
+// ============================================================
+
 void loop() {
+  handleSerial();
+
+  updateIMU();
+  updateObstacle();
+
   uint32_t now = millis();
-  pollSerial();
-  drainRssi();
-  if (now - lastControl >= CONTROL_PERIOD_MS) {
-    lastControl = now;
-    controlStep();
+
+  if (motorTestActive) {
+    motorTestStep();
+  } else if (now - lastControlMs >= CONTROL_PERIOD_MS) {
+    lastControlMs = now;
+
+    if (!imuOk) {
+      stopMotors();
+    } else {
+      updateNavigation();
+    }
   }
-  if (now - lastSonar >= SONAR_PERIOD_MS) {
-    lastSonar = now;
-    sonarStep();
-  }
-  if (now - lastImu >= IMU_PERIOD_MS) {
-    lastImu = now;
-    imuStep(now);
-  }
-  if (now - lastClear >= 15000) {
-    lastClear = now;
-    bleScan->clearResults();
-  }
+
+  printTelemetry();
 }
