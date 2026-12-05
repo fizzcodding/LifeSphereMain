@@ -4,347 +4,395 @@ import 'package:flutter/services.dart';
 class AppTheme {
   AppTheme._();
 
-  // SF-matched system colours
-  static const systemBlue   = Color(0xFF007AFF);
-  static const systemIndigo = Color(0xFF5856D6);
-  static const systemGreen  = Color(0xFF34C759);
-  static const systemRed    = Color(0xFFFF3B30);
-  static const systemOrange = Color(0xFFFF9500);
+  static const pine = Color(0xFF1F2B4D);
+  static const pineMid = Color(0xFF303D67);
+  static const sageTop = Color(0xFF7281A4);
+  static const sageMid = Color(0xFF3B4B75);
+  static const sageDeep = Color(0xFF202B4A);
+  static const mintBg = Color(0xFFF3F5FA);
+  static const glassFillTop = Color(0xFFE0E5F0);
+  static const glassFillBottom = Color(0xFFC5CEE0);
+  static const badgeOrange = Color(0xFF3E8299);
+  static const badgeAmber = Color(0xFF5C4E4E);
+  static const pillDark = Color(0xFF303D67);
 
-  // Semantic surface stack (light)
-  static const background      = Color(0xFFF2F2F7); // iOS grouped bg
-  static const surface         = Color(0xFFFFFFFF); // primary grouped cell
-  static const surfaceElevated = Color(0xFFFFFFFF);
-  static const surfaceGlass    = Color(0xCCFFFFFF); // 80% white for blur layer
+  static const primary = pine;
+  static const secondary = Color(0xFF3E8299);
+  static const danger = Color(0xFFC94F4F);
+  static const background = mintBg;
+  static const surface = Color(0xFFFFFFFF);
+  static const ink = Color(0xFF151E34);
+  static const muted = Color(0xFF566078);
+  static const border = Color(0xFFD5DCE9);
 
-  // Label hierarchy (light) — matches iOS label / secondaryLabel / tertiaryLabel
-  static const label          = Color(0xFF000000);
-  static const labelSecondary = Color(0xFF3C3C43); // ~60% opacity visually
-  static const labelTertiary  = Color(0xFF3C3C43);
-  static const labelQuaternary= Color(0xFF3C3C43);
-  static const separator      = Color(0xFFC6C6C8);
-  static const opaqueSeparator= Color(0xFFE5E5EA);
+  static const heroStart = sageTop;
+  static const heroEnd = sageDeep;
+  static const obsidian = pine;
+  static const obsidianCard = Color(0xFFE6EAF3);
+  static const obsidianBorder = border;
+  static const volt = Color(0xFFFFFFFF);
+  static const mint = secondary;
+  static const coral = danger;
+  static const amber = badgeOrange;
+  static const sageTint = Color(0xFFD9E0EE);
+  static const lavenderTint = Color(0xFFE8ECF5);
+  static const softPill = Color(0xFFE6EAF3);
 
-  // Accent — iOS blue
-  static const accent  = systemBlue;
-  static const danger  = systemRed;
+  static const systemBlue = pine;
+  static const systemIndigo = secondary;
+  static const systemGreen = Color(0xFF3E8299);
+  static const systemRed = danger;
+  static const systemOrange = badgeAmber;
+
+  static const surfaceElevated = surface;
+  static const surfaceGlass = Color(0xCCFFFFFF);
+
+  static const label = ink;
+  static const labelSecondary = Color(0xFF47526E);
+  static const labelTertiary = muted;
+  static const labelQuaternary = Color(0xFF8892AA);
+  static const separator = border;
+  static const opaqueSeparator = border;
+
+  static const accent = pine;
   static const success = systemGreen;
 
-  // ---- Legacy aliases (keep existing screens compiling) ----
-  static const primary   = accent;
-  static const secondary = systemIndigo;
-  static const ink       = label;
-  static const muted     = labelTertiary;
-  static const border    = opaqueSeparator;
   static BoxShadow get softShadow => BoxShadow(
-    color: Colors.black.withValues(alpha: 0.06),
-    blurRadius: 20,
-    offset: const Offset(0, 4),
-  );
+        color: pine.withValues(alpha: 0.1),
+        blurRadius: 20,
+        offset: const Offset(0, 8),
+      );
 
-  // Radius tokens
-  static const double radiusSm  = 10.0;
-  static const double radiusMd  = 14.0;
-  static const double radiusLg  = 20.0;
-  static const double radiusXl  = 28.0;
+  static List<BoxShadow> get cardShadow => [
+        BoxShadow(
+          color: pine.withValues(alpha: 0.12),
+          blurRadius: 20,
+          offset: const Offset(0, 8),
+        ),
+      ];
 
-  // Spacing tokens (8pt grid)
-  static const double sp4  = 4.0;
-  static const double sp8  = 8.0;
+  static List<BoxShadow> get darkCardShadow => [
+        BoxShadow(
+          color: pine.withValues(alpha: 0.22),
+          blurRadius: 24,
+          offset: const Offset(0, 10),
+        ),
+      ];
+
+  static List<BoxShadow> get sheetShadow => [
+        BoxShadow(
+          color: pine.withValues(alpha: 0.14),
+          blurRadius: 32,
+          offset: const Offset(0, -4),
+        ),
+      ];
+
+  static const double radiusSm = 14.0;
+  static const double radiusMd = 20.0;
+  static const double radiusLg = 24.0;
+  static const double radiusXl = 30.0;
+
+  static const double sp4 = 4.0;
+  static const double sp8 = 8.0;
   static const double sp12 = 12.0;
   static const double sp16 = 16.0;
   static const double sp20 = 20.0;
   static const double sp24 = 24.0;
   static const double sp32 = 32.0;
 
-  // Shadow — subtle, Apple-style (not Material elevation)
-  static List<BoxShadow> get cardShadow => [
-    BoxShadow(
-      color: Colors.black.withValues(alpha: 0.06),
-      blurRadius: 20,
-      offset: const Offset(0, 4),
-    ),
-  ];
-
-  static List<BoxShadow> get sheetShadow => [
-    BoxShadow(
-      color: Colors.black.withValues(alpha: 0.12),
-      blurRadius: 40,
-      offset: const Offset(0, -2),
-    ),
-  ];
-
-  // Glass material decoration used for nav chrome
   static BoxDecoration get glassMaterial => BoxDecoration(
-    color: surfaceGlass,
-    border: Border(
-      top: BorderSide(color: Colors.white.withValues(alpha: 0.5), width: 0.5),
-    ),
-  );
+        color: surfaceGlass,
+        border: Border(
+          top: BorderSide(color: border.withValues(alpha: 0.7), width: 0.8),
+        ),
+      );
 
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
-      // Use system font — closest to SF Pro on Android is the device default
-      fontFamily: null,
+      fontFamily: 'Poppins',
       scaffoldBackgroundColor: background,
-      primaryColor: accent,
-      colorScheme: ColorScheme.light(
-        primary: accent,
-        secondary: systemIndigo,
+      primaryColor: pine,
+      colorScheme: const ColorScheme.light(
+        primary: pine,
+        secondary: secondary,
         error: danger,
         surface: surface,
         onPrimary: Colors.white,
         onSecondary: Colors.white,
         onError: Colors.white,
-        onSurface: label,
+        onSurface: ink,
         surfaceContainerHighest: background,
       ),
-
-      // Typography — size-specific tracking, iOS Dynamic Type scale
       textTheme: const TextTheme(
-        // Large title: 34pt tight tracking
         displayLarge: TextStyle(
-          fontSize: 34,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.5,
-          height: 1.12,
-          color: label,
-        ),
-        // Title 1: 28pt
-        displayMedium: TextStyle(
+          fontFamily: 'Poppins',
           fontSize: 28,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.3,
-          height: 1.14,
-          color: label,
-        ),
-        // Title 2: 22pt
-        displaySmall: TextStyle(
-          fontSize: 22,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.26,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.5,
           height: 1.18,
-          color: label,
+          color: ink,
         ),
-        // Title 3: 20pt
-        headlineLarge: TextStyle(
+        displayMedium: TextStyle(
+          fontFamily: 'Poppins',
+          fontSize: 23,
+          fontWeight: FontWeight.w500,
+          letterSpacing: -0.3,
+          height: 1.22,
+          color: ink,
+        ),
+        displaySmall: TextStyle(
+          fontFamily: 'Poppins',
           fontSize: 20,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.2,
-          height: 1.2,
-          color: label,
+          height: 1.24,
+          color: ink,
         ),
-        // Headline: 17pt semibold
+        headlineLarge: TextStyle(
+          fontFamily: 'Poppins',
+          fontSize: 19,
+          fontWeight: FontWeight.w500,
+          color: ink,
+        ),
         headlineMedium: TextStyle(
+          fontFamily: 'Poppins',
           fontSize: 17,
-          fontWeight: FontWeight.w600,
-          letterSpacing: -0.41,
-          height: 1.29,
-          color: label,
+          fontWeight: FontWeight.w500,
+          color: ink,
         ),
-        // Body: 17pt regular
-        bodyLarge: TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w400,
-          letterSpacing: -0.41,
-          height: 1.29,
-          color: label,
-        ),
-        // Callout: 16pt
-        bodyMedium: TextStyle(
+        titleLarge: TextStyle(
+          fontFamily: 'Poppins',
           fontSize: 16,
-          fontWeight: FontWeight.w400,
-          letterSpacing: -0.32,
-          height: 1.31,
-          color: labelSecondary,
+          fontWeight: FontWeight.w500,
+          color: ink,
         ),
-        // Subheadline: 15pt
-        bodySmall: TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w400,
-          letterSpacing: -0.24,
-          height: 1.33,
-          color: labelSecondary,
+        titleMedium: TextStyle(
+          fontFamily: 'Poppins',
+          fontSize: 14.5,
+          fontWeight: FontWeight.w500,
+          color: ink,
         ),
-        // Footnote: 13pt — slightly positive tracking for legibility
-        labelLarge: TextStyle(
+        titleSmall: TextStyle(
+          fontFamily: 'Poppins',
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: ink,
+        ),
+        bodyLarge: TextStyle(
+          fontFamily: 'Poppins',
+          fontSize: 14.5,
+          fontWeight: FontWeight.w400,
+          color: ink,
+        ),
+        bodyMedium: TextStyle(
+          fontFamily: 'Poppins',
           fontSize: 13,
           fontWeight: FontWeight.w400,
-          letterSpacing: 0.07,
-          height: 1.38,
-          color: labelTertiary,
+          color: labelSecondary,
         ),
-        // Caption: 12pt
-        labelMedium: TextStyle(
+        bodySmall: TextStyle(
+          fontFamily: 'Poppins',
           fontSize: 12,
           fontWeight: FontWeight.w400,
-          letterSpacing: 0.0,
-          height: 1.33,
-          color: labelTertiary,
+          color: muted,
         ),
-        // Caption 2: 11pt
-        labelSmall: TextStyle(
+        labelLarge: TextStyle(
+          fontFamily: 'Poppins',
+          fontSize: 12.5,
+          fontWeight: FontWeight.w500,
+          color: ink,
+        ),
+        labelMedium: TextStyle(
+          fontFamily: 'Poppins',
           fontSize: 11,
           fontWeight: FontWeight.w400,
-          letterSpacing: 0.07,
-          height: 1.18,
+          color: muted,
+        ),
+        labelSmall: TextStyle(
+          fontFamily: 'Poppins',
+          fontSize: 10,
+          fontWeight: FontWeight.w400,
           color: labelQuaternary,
         ),
       ),
-
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
-        foregroundColor: accent,
+        foregroundColor: ink,
         elevation: 0,
         scrolledUnderElevation: 0,
-        centerTitle: false,
+        centerTitle: true,
         surfaceTintColor: Colors.transparent,
         systemOverlayStyle: SystemUiOverlayStyle(
-          statusBarBrightness: Brightness.light,
-          statusBarIconBrightness: Brightness.dark,
+          statusBarBrightness: Brightness.dark,
+          statusBarIconBrightness: Brightness.light,
         ),
         titleTextStyle: TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w600,
-          letterSpacing: -0.41,
-          color: label,
+          fontFamily: 'Poppins',
+          fontSize: 16.5,
+          fontWeight: FontWeight.w500,
+          color: ink,
         ),
       ),
-
       cardTheme: CardThemeData(
         color: surface,
         elevation: 0,
         margin: EdgeInsets.zero,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radiusMd),
+          borderRadius: BorderRadius.circular(radiusLg),
         ),
       ),
-
       dialogTheme: DialogThemeData(
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radiusLg),
+          borderRadius: BorderRadius.circular(radiusXl),
         ),
         titleTextStyle: const TextStyle(
-          fontSize: 17,
+          fontFamily: 'Poppins',
+          fontSize: 17.5,
           fontWeight: FontWeight.w600,
-          letterSpacing: -0.41,
-          color: label,
+          color: ink,
         ),
       ),
-
-      bottomSheetTheme: BottomSheetThemeData(
+      bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
-        shape: const RoundedRectangleBorder(
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(radiusXl)),
         ),
         showDragHandle: true,
-        dragHandleColor: opaqueSeparator,
-        dragHandleSize: const Size(36, 4),
+        dragHandleColor: border,
+        dragHandleSize: Size(40, 4),
       ),
-
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: surface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: sp16, vertical: sp12),
-        labelStyle: const TextStyle(fontSize: 15, color: labelSecondary),
-        hintStyle: const TextStyle(fontSize: 17, color: labelTertiary),
-        prefixIconColor: accent,
+        fillColor: Colors.white.withValues(alpha: 0.72),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        labelStyle: const TextStyle(
+          fontFamily: 'Poppins',
+          fontSize: 13,
+          fontWeight: FontWeight.w400,
+          color: labelSecondary,
+        ),
+        hintStyle: const TextStyle(
+          fontFamily: 'Poppins',
+          fontSize: 13.5,
+          color: muted,
+        ),
+        prefixIconColor: pine,
         border: OutlineInputBorder(
-          borderSide: BorderSide(color: opaqueSeparator),
-          borderRadius: BorderRadius.circular(radiusSm),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.6)),
+          borderRadius: BorderRadius.circular(999),
         ),
         enabledBorder: OutlineInputBorder(
-          borderSide: BorderSide(color: opaqueSeparator),
-          borderRadius: BorderRadius.circular(radiusSm),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.6)),
+          borderRadius: BorderRadius.circular(999),
         ),
         focusedBorder: OutlineInputBorder(
-          borderSide: const BorderSide(color: accent, width: 1.5),
-          borderRadius: BorderRadius.circular(radiusSm),
+          borderSide: const BorderSide(color: pine, width: 1.4),
+          borderRadius: BorderRadius.circular(999),
         ),
         errorBorder: OutlineInputBorder(
           borderSide: const BorderSide(color: danger),
-          borderRadius: BorderRadius.circular(radiusSm),
+          borderRadius: BorderRadius.circular(999),
         ),
       ),
-
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: accent,
+          backgroundColor: pine,
           foregroundColor: Colors.white,
           elevation: 0,
-          minimumSize: const Size.fromHeight(50),
-          padding: const EdgeInsets.symmetric(horizontal: sp24, vertical: sp12),
+          minimumSize: const Size.fromHeight(52),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radiusMd),
+            borderRadius: BorderRadius.circular(999),
           ),
           textStyle: const TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-            letterSpacing: -0.41,
+            fontFamily: 'Poppins',
+            fontSize: 14.5,
+            fontWeight: FontWeight.w500,
           ),
         ),
       ),
-
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: pine,
+          minimumSize: const Size.fromHeight(50),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
+          side: const BorderSide(color: border, width: 1.2),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(999),
+          ),
+          textStyle: const TextStyle(
+            fontFamily: 'Poppins',
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: accent,
+          foregroundColor: pine,
           textStyle: const TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w400,
-            letterSpacing: -0.41,
+            fontFamily: 'Poppins',
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
           ),
-          padding: const EdgeInsets.symmetric(horizontal: sp8, vertical: sp4),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(999),
+          ),
         ),
       ),
-
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: accent,
+        backgroundColor: pine,
         foregroundColor: Colors.white,
-        elevation: 0,
+        elevation: 4,
         shape: CircleBorder(),
       ),
-
       listTileTheme: ListTileThemeData(
-        contentPadding: const EdgeInsets.symmetric(horizontal: sp16, vertical: sp4),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusSm)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         tileColor: surface,
       ),
-
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? Colors.white : Colors.white,
-        ),
+        thumbColor: WidgetStateProperty.all(Colors.white),
         trackColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? success : opaqueSeparator,
+          (s) => s.contains(WidgetState.selected) ? pine : border,
         ),
         trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
       ),
-
-      dividerTheme: const DividerThemeData(
-        color: opaqueSeparator,
-        thickness: 0.5,
-        indent: sp16,
-        endIndent: 0,
+      sliderTheme: SliderThemeData(
+        activeTrackColor: pine,
+        inactiveTrackColor: Colors.white.withValues(alpha: 0.5),
+        thumbColor: pine,
+        overlayColor: pine.withValues(alpha: 0.14),
+        trackHeight: 5,
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
       ),
-
-      progressIndicatorTheme: const ProgressIndicatorThemeData(color: accent),
-
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-        backgroundColor: Colors.transparent,
-        selectedItemColor: accent,
-        unselectedItemColor: labelTertiary,
-        type: BottomNavigationBarType.fixed,
-        elevation: 0,
-        showSelectedLabels: true,
-        showUnselectedLabels: true,
-        selectedLabelStyle: TextStyle(fontSize: 10, fontWeight: FontWeight.w500),
-        unselectedLabelStyle: TextStyle(fontSize: 10, fontWeight: FontWeight.w400),
+      dividerTheme: const DividerThemeData(
+        color: border,
+        thickness: 0.8,
+        indent: 16,
+        endIndent: 16,
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(color: pine),
+      chipTheme: ChipThemeData(
+        backgroundColor: background,
+        selectedColor: pine,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(999),
+        ),
+        side: const BorderSide(color: border),
+        labelStyle: const TextStyle(
+          fontFamily: 'Poppins',
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: ink,
+        ),
       ),
     );
   }

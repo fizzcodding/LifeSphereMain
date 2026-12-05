@@ -1,8 +1,10 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../services/health_service.dart';
 import '../../themes/app_theme.dart';
 import '../../widgets/sidebar.dart';
+import '../../widgets/sphere_ui.dart';
+import '../../widgets/vital_charts.dart';
 
 class Vital32Screen extends StatefulWidget {
   const Vital32Screen({super.key});
@@ -22,63 +24,114 @@ class _Vital32ScreenState extends State<Vital32Screen> {
 
   @override
   void dispose() {
-    for (final c in _dietCtrls.values) { c.dispose(); }
+    for (final c in _dietCtrls.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  static const _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const AppLogoTitle(),
-        actions: const [AppUserAvatar()],
-      ),
-      bottomNavigationBar: const AppBottomNav(currentRoute: '/vital32'),
-      body: StreamBuilder(
-        stream: _svc.vitalsStream(),
-        builder: (context, snap) {
-          final data = snap.data?.snapshot.value as Map? ?? {};
-          final steps = _val(data, 'steps');
-          final hr = _val(data, 'hr');
-          final spo2 = _val(data, 'spo2');
-          final temp = _val(data, 'temp').toDouble();
-          final hydration = _val(data, 'hydration');
-          final tips = data['aiSuggestions'] as Map? ?? {};
-          final diet = data['diet'] as Map? ?? {};
+    final topPad = MediaQuery.of(context).padding.top;
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 110),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _header(context),
-                const SizedBox(height: 18),
-                _vitalsPanel(hr, spo2, temp),
-                const SizedBox(height: 18),
-                _trendChart(hr, spo2, hydration),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    Expanded(child: _statCard('Step Count', steps.toString(), Icons.directions_walk_rounded, AppTheme.primary)),
-                    const SizedBox(width: 14),
-                    Expanded(child: _statCard('Hydration', '$hydration ml', Icons.water_drop_rounded, AppTheme.secondary)),
-                  ],
+    return Scaffold(
+      backgroundColor: AppTheme.sageDeep,
+      extendBody: true,
+      bottomNavigationBar: const AppBottomNav(currentRoute: '/vital32'),
+      body: SphereAmbientBackground(
+        child: StreamBuilder(
+          stream: _svc.vitalsStream(),
+          builder: (context, snap) {
+            final data = snap.data?.snapshot.value as Map? ?? {};
+            final steps = _val(data, 'steps');
+            final hr = _val(data, 'hr');
+            final spo2 = _val(data, 'spo2');
+            final temp = _val(data, 'temp').toDouble();
+            final hydration = _val(data, 'hydration');
+            final tips = data['aiSuggestions'] as Map? ?? {};
+            final diet = data['diet'] as Map? ?? {};
+
+            return CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(20, topPad + 12, 20, 14),
+                    child: Row(
+                      children: [
+                        SphereRoundIconButton(
+                          icon: Icons.arrow_back_rounded,
+                          onTap: () => Navigator.pushReplacementNamed(
+                            context,
+                            '/dashboard',
+                          ),
+                        ),
+                        const Expanded(
+                          child: Text(
+                            'Statistic',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: 'Poppins',
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        const AppUserAvatar(onHero: true),
+                      ],
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 18),
-                _hydrationControls(hydration),
-                const SizedBox(height: 22),
-                _aiInsights(tips),
-                const SizedBox(height: 22),
-                _dietSection(diet),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 120),
+                  sliver: SliverList.list(
+                    children: [
+                      VitalBarChartCard(
+                        steps: steps,
+                        hydration: hydration,
+                        hr: hr,
+                      ),
+                      const SectionHeader('Recent vitals', trailing: 'See all'),
+                      VitalGaugeCard(hr: hr, spo2: spo2, temp: temp),
+                      const SectionHeader("Today's stats", trailing: 'View more'),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _statTile(
+                              title: 'Step to walk',
+                              value: '$steps',
+                              unit: 'steps',
+                              status: steps >= 5000 ? 'Good' : 'Average',
+                              icon: Icons.directions_walk_rounded,
+                              badgeColor: AppTheme.badgeOrange,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _statTile(
+                              title: 'Water intake',
+                              value: '$hydration',
+                              unit: 'ML',
+                              status: hydration >= 2000 ? 'Good' : 'Average',
+                              icon: Icons.water_drop_rounded,
+                              badgeColor: AppTheme.badgeAmber,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      _hydrationControls(hydration),
+                      const SizedBox(height: 8),
+                      _aiInsights(tips),
+                      const SizedBox(height: 8),
+                      _dietSection(diet),
+                    ],
+                  ),
+                ),
               ],
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -91,141 +144,161 @@ class _Vital32ScreenState extends State<Vital32Screen> {
     return 0;
   }
 
-  Widget _header(BuildContext context) {
-    final now = DateTime.now();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Vital32', style: Theme.of(context).textTheme.displayLarge),
-        const SizedBox(height: 4),
-        Text('${now.day} ${_months[now.month - 1]}', style: Theme.of(context).textTheme.bodyMedium),
-      ],
-    );
-  }
-
-  Widget _vitalsPanel(int hr, int spo2, double temp) {
-    return PremiumPanel(
-      child: Row(
-        children: [
-          SizedBox(
-            width: 138, height: 138,
-            child: Stack(
-              children: [
-                _Ring(progress: hr / 200, color: AppTheme.danger, strokeWidth: 12, radius: 60),
-                _Ring(progress: spo2 / 100, color: AppTheme.secondary, strokeWidth: 12, radius: 45),
-                _Ring(progress: (temp - 30) / 10, color: AppTheme.primary, strokeWidth: 12, radius: 30),
-              ],
-            ),
-          ),
-          const SizedBox(width: 24),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _label('Heart Rate', '$hr BPM', AppTheme.danger),
-                _label('SpO2', '$spo2%', AppTheme.secondary),
-                _label('Temperature', '${temp.toStringAsFixed(1)} C', AppTheme.primary),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _label(String label, String value, Color color) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+  Widget _statTile({
+    required String title,
+    required String value,
+    required String unit,
+    required String status,
+    required IconData icon,
+    required Color badgeColor,
+  }) {
+    return SphereFrostedCard(
+      padding: const EdgeInsets.all(14),
+      radius: 22,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: Theme.of(context).textTheme.bodyMedium),
-          Text(value, style: TextStyle(color: color, fontSize: 18, fontWeight: FontWeight.w800)),
-        ],
-      ),
-    );
-  }
-
-  Widget _trendChart(int hr, int spo2, int hydration) {
-    return PremiumPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Trends', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 18),
-          SizedBox(
-            height: 160,
-            width: double.infinity,
-            child: CustomPaint(
-              painter: _LineChartPainter(
-                primaryValues: _trend(hr == 0 ? 72 : hr, 14),
-                secondaryValues: _trend(spo2 == 0 ? 96 : spo2, 9),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
           Text(
-            'Hydration ${hydration.clamp(0, 2500)} / 2500 ml',
-            style: const TextStyle(color: AppTheme.secondary, fontWeight: FontWeight.w700),
+            title,
+            style: const TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 12,
+              fontWeight: FontWeight.w400,
+              color: AppTheme.labelSecondary,
+            ),
           ),
-        ],
-      ),
-    );
-  }
-
-  List<double> _trend(int base, int spread) {
-    return List.generate(8, (i) => (base + math.sin(i * 0.85) * spread).toDouble());
-  }
-
-  Widget _statCard(String title, String value, IconData icon, Color color) {
-    return PremiumPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: color, size: 30),
+          const SizedBox(height: 3),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Flexible(
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.ink,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                unit,
+                style: const TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w400,
+                  color: AppTheme.labelSecondary,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 14),
-          Text(title, style: Theme.of(context).textTheme.bodyMedium),
-          const SizedBox(height: 4),
-          Text(value, style: Theme.of(context).textTheme.titleLarge),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              SphereStatusPill(
+                label: status,
+                backgroundColor: AppTheme.pillDark,
+                textColor: Colors.white,
+              ),
+              const Spacer(),
+              SphereIconBadge(
+                icon: icon,
+                color: badgeColor,
+                size: 40,
+                iconSize: 18,
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
 
   Widget _hydrationControls(int current) {
-    return PremiumPanel(
-      child: Row(
+    final pct = (current / 2500).clamp(0.0, 1.0);
+    return SphereFrostedCard(
+      padding: const EdgeInsets.all(16),
+      radius: 22,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Hydration Tracker', style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: 4),
-                Text('$current / 2500 ml today', style: const TextStyle(color: AppTheme.secondary)),
-              ],
+          Row(
+            children: [
+              const SphereWhiteIconCircle(
+                icon: Icons.local_drink_rounded,
+                iconColor: AppTheme.pine,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Hydration Tracker',
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: AppTheme.ink,
+                      ),
+                    ),
+                    Text(
+                      '$current / 2500 ml today',
+                      style: const TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 11.5,
+                        color: AppTheme.labelSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              _hydrationBtn(Icons.remove_rounded, () => _svc.updateHydration(-250)),
+              const SizedBox(width: 8),
+              _hydrationBtn(
+                Icons.add_rounded,
+                () => _svc.updateHydration(250),
+                primary: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              value: pct,
+              minHeight: 6,
+              backgroundColor: Colors.white.withValues(alpha: 0.45),
+              valueColor: const AlwaysStoppedAnimation(AppTheme.pine),
             ),
           ),
-          _btn(Icons.remove_rounded, () => _svc.updateHydration(-250)),
-          const SizedBox(width: 12),
-          _btn(Icons.add_rounded, () => _svc.updateHydration(250)),
         ],
       ),
     );
   }
 
-  Widget _btn(IconData icon, VoidCallback onTap) {
-    return InkWell(
+  Widget _hydrationBtn(IconData icon, VoidCallback onTap, {bool primary = false}) {
+    return SphereTapScale(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
+      pressedScale: 0.9,
       child: Container(
-        width: 44,
-        height: 44,
+        width: 36,
+        height: 36,
         decoration: BoxDecoration(
-          color: AppTheme.secondary.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(18),
+          color: primary ? AppTheme.pine : Colors.white.withValues(alpha: 0.8),
+          shape: BoxShape.circle,
         ),
-        child: Icon(icon, color: AppTheme.secondary),
+        child: Icon(
+          icon,
+          size: 18,
+          color: primary ? Colors.white : AppTheme.pine,
+        ),
       ),
     );
   }
@@ -234,37 +307,97 @@ class _Vital32ScreenState extends State<Vital32Screen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(child: Text('AI Insights', style: Theme.of(context).textTheme.titleLarge)),
-            _genAI
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : IconButton(
-                    icon: const Icon(Icons.refresh_rounded),
-                    onPressed: () async {
-                      setState(() => _genAI = true);
-                      await _svc.generateAISuggestions();
-                      if (mounted) setState(() => _genAI = false);
-                    },
-                  ),
-          ],
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 16, 2, 10),
+          child: Row(
+            children: [
+              const Text(
+                'SphereAI Insights',
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.white,
+                ),
+              ),
+              const Spacer(),
+              _genAI
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : SphereRoundIconButton(
+                      tooltip: 'Refresh Insights',
+                      icon: Icons.refresh_rounded,
+                      size: 34,
+                      iconSize: 16,
+                      onTap: () async {
+                        HapticFeedback.lightImpact();
+                        setState(() => _genAI = true);
+                        await _svc.generateAISuggestions();
+                        if (mounted) setState(() => _genAI = false);
+                      },
+                    ),
+            ],
+          ),
         ),
-        const SizedBox(height: 10),
         if (tips.isEmpty)
-          PremiumPanel(child: Text('No insights yet.', style: Theme.of(context).textTheme.bodyMedium))
+          const SphereFrostedCard(
+            radius: 22,
+            child: Row(
+              children: [
+                SphereWhiteIconCircle(
+                  icon: Icons.auto_awesome_rounded,
+                  iconColor: AppTheme.pine,
+                ),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Tap refresh to generate personalized interventions.',
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 12.5,
+                      color: AppTheme.ink,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          )
         else
-          ...tips.values.map((tip) => Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: PremiumPanel(
-              child: Row(
-                children: [
-                  const Icon(Icons.auto_awesome_rounded, color: AppTheme.secondary),
-                  const SizedBox(width: 14),
-                  Expanded(child: Text(tip.toString())),
-                ],
+          ...tips.values.map(
+            (tip) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: SphereFrostedCard(
+                padding: const EdgeInsets.all(14),
+                radius: 22,
+                child: Row(
+                  children: [
+                    const SphereWhiteIconCircle(
+                      icon: Icons.auto_awesome_rounded,
+                      iconColor: AppTheme.pine,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        tip.toString(),
+                        style: const TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w400,
+                          color: AppTheme.ink,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          )),
+          ),
       ],
     );
   }
@@ -273,176 +406,123 @@ class _Vital32ScreenState extends State<Vital32Screen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Diet Planner', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 12),
-        _mealTile('breakfast', Icons.wb_sunny_rounded, diet['breakfast'] ?? []),
-        _mealTile('lunch', Icons.sunny, diet['lunch'] ?? []),
-        _mealTile('dinner', Icons.nightlight_round, diet['dinner'] ?? []),
+        const SectionHeader('Diet Planner', trailing: 'Daily meals'),
+        _mealTile(
+          'breakfast',
+          'Breakfast',
+          Icons.wb_sunny_outlined,
+          AppTheme.badgeOrange,
+          diet['breakfast'] ?? [],
+        ),
+        _mealTile(
+          'lunch',
+          'Lunch',
+          Icons.light_mode_outlined,
+          AppTheme.badgeAmber,
+          diet['lunch'] ?? [],
+        ),
+        _mealTile(
+          'dinner',
+          'Dinner',
+          Icons.nightlight_outlined,
+          AppTheme.pine,
+          diet['dinner'] ?? [],
+        ),
       ],
     );
   }
 
-  Widget _mealTile(String title, IconData icon, List items) {
+  Widget _mealTile(
+    String key,
+    String title,
+    IconData icon,
+    Color color,
+    List items,
+  ) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: PremiumPanel(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SphereFrostedCard(
         padding: EdgeInsets.zero,
-        child: ExpansionTile(
-          leading: Icon(icon, color: AppTheme.secondary),
-          title: Text(title.toUpperCase()),
-          shape: const Border(),
-          collapsedShape: const Border(),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _dietCtrls[title],
-                      decoration: const InputDecoration(hintText: 'Add food item', isDense: true),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.add_circle_rounded, color: AppTheme.secondary),
-                    onPressed: () {
-                      final ctrl = _dietCtrls[title];
-                      final val = ctrl?.text.trim();
-                      if (ctrl == null || val == null || val.isEmpty) return;
-                      _svc.addDietItem(title, val);
-                      ctrl.clear();
-                    },
-                  ),
-                ],
+        radius: 22,
+        child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+            leading: SphereWhiteIconCircle(icon: icon, iconColor: color),
+            title: Text(
+              title,
+              style: const TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: AppTheme.ink,
               ),
             ),
-            ...items.asMap().entries.map((e) => ListTile(
-              title: Text(e.value.toString()),
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline_rounded, color: AppTheme.danger),
-                onPressed: () => _svc.removeDietItem(title, e.key),
+            subtitle: Text(
+              items.isEmpty ? 'No items logged' : '${items.length} items',
+              style: const TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 11.5,
+                color: AppTheme.labelSecondary,
               ),
-            )),
-          ],
+            ),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _dietCtrls[key],
+                        decoration: const InputDecoration(
+                          hintText: 'Add food item',
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SphereRoundIconButton(
+                      icon: Icons.add_rounded,
+                      backgroundColor: AppTheme.pine,
+                      iconColor: Colors.white,
+                      size: 40,
+                      iconSize: 19,
+                      onTap: () {
+                        final ctrl = _dietCtrls[key];
+                        final val = ctrl?.text.trim();
+                        if (ctrl == null || val == null || val.isEmpty) return;
+                        _svc.addDietItem(key, val);
+                        ctrl.clear();
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              ...items.asMap().entries.map(
+                    (e) => ListTile(
+                      dense: true,
+                      title: Text(
+                        e.value.toString(),
+                        style: const TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 13,
+                          color: AppTheme.ink,
+                        ),
+                      ),
+                      trailing: IconButton(
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          color: AppTheme.danger,
+                          size: 19,
+                        ),
+                        onPressed: () => _svc.removeDietItem(key, e.key),
+                      ),
+                    ),
+                  ),
+            ],
+          ),
         ),
       ),
     );
   }
-}
-
-class _Ring extends StatelessWidget {
-  final double progress;
-  final Color color;
-  final double strokeWidth;
-  final double radius;
-
-  const _Ring({
-    required this.progress,
-    required this.color,
-    required this.strokeWidth,
-    required this.radius,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: CustomPaint(
-        painter: _RingPainter(
-          progress: progress, color: color, strokeWidth: strokeWidth, radius: radius,
-        ),
-      ),
-    );
-  }
-}
-
-class _RingPainter extends CustomPainter {
-  final double progress;
-  final Color color;
-  final double strokeWidth;
-  final double radius;
-
-  _RingPainter({
-    required this.progress,
-    required this.color,
-    required this.strokeWidth,
-    required this.radius,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final track = Paint()
-      ..color = color.withValues(alpha: 0.12)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth;
-    final prog = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawCircle(center, radius, track);
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      -math.pi / 2,
-      2 * math.pi * progress.clamp(0.0, 1.0),
-      false,
-      prog,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter old) => true;
-}
-
-class _LineChartPainter extends CustomPainter {
-  final List<double> primaryValues;
-  final List<double> secondaryValues;
-
-  _LineChartPainter({required this.primaryValues, required this.secondaryValues});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final grid = Paint()..color = AppTheme.border..strokeWidth = 1;
-    for (var i = 0; i < 4; i++) {
-      final y = size.height * i / 3;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
-    }
-
-    _draw(canvas, size, primaryValues, AppTheme.primary);
-    _draw(canvas, size, secondaryValues, AppTheme.secondary);
-  }
-
-  void _draw(Canvas canvas, Size size, List<double> values, Color color) {
-    final min = values.reduce((a, b) => a < b ? a : b);
-    final max = values.reduce((a, b) => a > b ? a : b);
-    final range = (max - min).clamp(1.0, double.infinity);
-
-    final pts = List.generate(values.length, (i) {
-      return Offset(
-        size.width * i / (values.length - 1),
-        size.height - ((values[i] - min) / range * size.height),
-      );
-    });
-
-    final path = Path()..moveTo(pts.first.dx, pts.first.dy);
-    for (var i = 0; i < pts.length - 1; i++) {
-      final cur = pts[i], next = pts[i + 1];
-      final c = Offset((cur.dx + next.dx) / 2, cur.dy);
-      final cn = Offset((cur.dx + next.dx) / 2, next.dy);
-      path.cubicTo(c.dx, c.dy, cn.dx, cn.dy, next.dx, next.dy);
-    }
-
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter old) => true;
 }

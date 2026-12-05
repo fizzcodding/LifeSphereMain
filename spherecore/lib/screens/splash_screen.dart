@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../themes/app_theme.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -28,8 +29,18 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppTheme.background,
       body: Center(
-        child: Image.asset('assets/images/logo_main.png', width: 132),
+        child: Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: AppTheme.surface,
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(color: AppTheme.border),
+            boxShadow: AppTheme.cardShadow,
+          ),
+          child: Image.asset('assets/images/logo_main.png', width: 96),
+        ),
       ),
     );
   }

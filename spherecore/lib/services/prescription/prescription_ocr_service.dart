@@ -7,15 +7,9 @@ import 'package:http/http.dart' as http;
 import '../../models/medicine/prescription_medication.dart';
 import 'prescription_image_pipeline.dart';
 
-/// Result of one full OCR + extraction pass over a prescription photo.
 class PrescriptionScanResult {
   final List<PrescriptionMedication> medications;
-
-  /// Raw text returned by the OCR pass (kept for debugging/review hints;
-  /// not logged or persisted anywhere).
   final String rawText;
-
-  /// Human-readable preprocessing choice, e.g. "adaptive threshold".
   final String method;
 
   const PrescriptionScanResult({
@@ -25,7 +19,6 @@ class PrescriptionScanResult {
   });
 }
 
-/// Failures surfaced to the UI as human-readable messages.
 enum PrescriptionScanErrorType {
   network,
   api,
@@ -44,28 +37,15 @@ class PrescriptionScanException implements Exception {
   String toString() => userMessage;
 }
 
-/// End-to-end prescription reader: preprocesses the photo, sends it to the
-/// Gemini vision model for OCR + structured extraction, validates the
-/// response, and returns *unconfirmed* medication candidates.
-///
-/// The LLM acts purely as an extraction/parser layer. It is instructed to
-/// leave unreadable fields empty and mark them uncertain — never to guess.
-/// Nothing here writes to Firebase; saving happens only after the user
-/// confirms on the review screen.
 class PrescriptionOcrService {
   PrescriptionOcrService._();
 
-  /// Same secure mechanism as the existing HealthService: the key is
-  /// injected at build time via `--dart-define`, never hardcoded.
   static const _geminiKey = String.fromEnvironment('GEMINI_API_KEY');
 
   static const _endpoint =
       'https://generativelanguage.googleapis.com/v1beta/models/'
       'gemini-2.0-flash:generateContent';
 
-  /// Two-pass OCR: pass A is a faithful transcription pass, pass B is a
-  /// structured-extraction pass over the transcribed text. Both see the
-  /// same preprocessed image so we can cross-check legibility.
   static Future<PrescriptionScanResult> scan(Uint8List imageBytes) async {
     if (_geminiKey.isEmpty) {
       throw const PrescriptionScanException(
@@ -75,13 +55,34 @@ class PrescriptionOcrService {
       );
     }
 
-    // 1) Preprocess (never sent anywhere, used only for OCR input).
-    final processed = await PrescriptionImagePipeline.process(imageBytes);
+    String method = 'original photo';
+    List<PrescriptionMedication>? structured;
 
-    // 2) OCR + structured extraction (single vision+text call keeps the
-    //    pipeline simple and avoids divergent multi-pass results).
-    final structured = await _extract(processed.png);
-    if (structured == null || structured.isEmpty) {
+    try {
+      final processed = await PrescriptionImagePipeline.process(imageBytes);
+      method = processed.method;
+      structured = await _extract(processed.png, mimeType: 'image/png');
+    } on PrescriptionScanException catch (e) {
+      if (e.type == PrescriptionScanErrorType.network ||
+          e.type == PrescriptionScanErrorType.api) {
+        rethrow;
+      }
+    } catch (_) {}
+
+    var validated = structured == null ? <PrescriptionMedication>[] : _validate(structured);
+
+    if (validated.isEmpty) {
+      method = 'original color fallback';
+      final fallback = await _extract(
+        imageBytes,
+        mimeType: _detectMimeType(imageBytes),
+      );
+      if (fallback != null && fallback.isNotEmpty) {
+        validated = _validate(fallback);
+      }
+    }
+
+    if (validated.isEmpty) {
       throw const PrescriptionScanException(
         PrescriptionScanErrorType.noMedications,
         'No medications could be read from this image. Try retaking the '
@@ -89,29 +90,41 @@ class PrescriptionOcrService {
       );
     }
 
-    // 3) Post-validate: drop hallucinated-looking rows, enforce empty-not-
-    //    guessed semantics and sensible confidence.
-    final validated = _validate(structured);
-    if (validated.isEmpty) {
-      throw const PrescriptionScanException(
-        PrescriptionScanErrorType.noMedications,
-        'The prescription text was read, but no medication entries could be '
-        'identified with enough confidence. Please add them manually.',
-      );
-    }
-
     return PrescriptionScanResult(
       medications: validated,
       rawText: _lastRawText,
-      method: processed.method,
+      method: method,
     );
   }
 
-  // ------------------------------------------------------------- LLM call
-
   static String _lastRawText = '';
 
-  static Future<List<PrescriptionMedication>?> _extract(Uint8List png) async {
+  static String _detectMimeType(Uint8List bytes) {
+    if (bytes.length >= 4 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47) {
+      return 'image/png';
+    }
+    if (bytes.length >= 12 &&
+        bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      return 'image/webp';
+    }
+    return 'image/jpeg';
+  }
+
+  static Future<List<PrescriptionMedication>?> _extract(
+    Uint8List imageBytes, {
+    required String mimeType,
+  }) async {
     try {
       final res = await http
           .post(
@@ -124,8 +137,8 @@ class PrescriptionOcrService {
                     {'text': _prompt},
                     {
                       'inline_data': {
-                        'mime_type': 'image/png',
-                        'data': base64Encode(png),
+                        'mime_type': mimeType,
+                        'data': base64Encode(imageBytes),
                       },
                     },
                   ],
@@ -134,6 +147,7 @@ class PrescriptionOcrService {
               'generationConfig': {
                 'temperature': 0.1,
                 'maxOutputTokens': 2048,
+                'responseMimeType': 'application/json',
               },
             }),
           )
@@ -184,8 +198,6 @@ class PrescriptionOcrService {
     }
   }
 
-  // ---------------------------------------------------------------- prompt
-
   static const _prompt = '''
 You are a pharmacy assistant transcribing a photo of a medical prescription.
 Read the image and extract every medicine entry you can see.
@@ -205,10 +217,6 @@ STRICT RULES:
 - If the image contains no medicine entries, output [].
 - Ignore doctor names, clinic letterheads, patient details, dates, and signatures.''';
 
-  // ---------------------------------------------------------------- parsing
-
-  /// Extracts the outermost JSON array from the model output, tolerating
-  /// markdown fences or stray text around it.
   static List<PrescriptionMedication>? _parseJsonList(String text) {
     final start = text.indexOf('[');
     final end = text.lastIndexOf(']');
@@ -231,14 +239,11 @@ STRICT RULES:
     String str(Object? key) => (m[key] ?? '').toString().trim();
 
     final name = str('name');
-    if (name.isEmpty) return null; // no name → not a usable medication row
+    if (name.isEmpty) return null;
 
     final confidence = double.tryParse('${m['confidence']}') ?? 0;
     final uncertain = <String>{};
     void check(String field, String value) {
-      // The model was told to leave unreadable fields as "" and to flag
-      // uncertainty through low confidence; treat any missing/empty field
-      // on a low-confidence row as uncertain.
       if (value.isEmpty && confidence < 0.75) {
         uncertain.add(field);
       }
@@ -270,24 +275,17 @@ STRICT RULES:
     );
   }
 
-  /// Sanity filter: rows whose name is broken or garbage-like are dropped;
-  /// remaining rows keep honest empty fields (no guessing).
-  ///
-  /// The pattern allows Unicode letters (\p{L}), Unicode marks (\p{M} —
-  /// required for Bengali and other scripts that use combining vowel signs),
-  /// digits, spaces, and a small set of punctuation common in drug names.
   static List<PrescriptionMedication> _validate(
     List<PrescriptionMedication> meds,
   ) {
     final namePattern =
-        RegExp(r"^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}\s\.\-'/()]*$",
+        RegExp(r"^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}\s\.\-'/()+&,%]*$",
             unicode: true);
     return meds
         .where((m) => m.name.length >= 2 && namePattern.hasMatch(m.name))
         .toList();
   }
 
-  /// Test hooks over the private parse/validate steps.
   @visibleForTesting
   static List<PrescriptionMedication>? parseJsonListForTest(String text) =>
       _parseJsonList(text);

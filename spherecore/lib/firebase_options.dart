@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
 
 class DefaultFirebaseOptions {
+  static const _databaseUrl = 'https://hollow-core-default-rtdb.firebaseio.com';
+
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) return web;
     switch (defaultTargetPlatform) {
@@ -29,6 +31,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '215935023640',
     projectId: 'hollow-core',
     authDomain: 'hollow-core.firebaseapp.com',
+    databaseURL: _databaseUrl,
     storageBucket: 'hollow-core.firebasestorage.app',
     measurementId: 'G-X59NR2FHNV',
   );
@@ -38,6 +41,7 @@ class DefaultFirebaseOptions {
     appId: '1:215935023640:android:2d339fc87d824655a1616d',
     messagingSenderId: '215935023640',
     projectId: 'hollow-core',
+    databaseURL: _databaseUrl,
     storageBucket: 'hollow-core.firebasestorage.app',
   );
 
@@ -46,6 +50,7 @@ class DefaultFirebaseOptions {
     appId: '1:215935023640:ios:49a3b0f270e626cca1616d',
     messagingSenderId: '215935023640',
     projectId: 'hollow-core',
+    databaseURL: _databaseUrl,
     storageBucket: 'hollow-core.firebasestorage.app',
     iosBundleId: 'com.example.untitled',
   );
@@ -55,6 +60,7 @@ class DefaultFirebaseOptions {
     appId: '1:215935023640:ios:49a3b0f270e626cca1616d',
     messagingSenderId: '215935023640',
     projectId: 'hollow-core',
+    databaseURL: _databaseUrl,
     storageBucket: 'hollow-core.firebasestorage.app',
     iosBundleId: 'com.example.untitled',
   );
@@ -65,6 +71,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '215935023640',
     projectId: 'hollow-core',
     authDomain: 'hollow-core.firebaseapp.com',
+    databaseURL: _databaseUrl,
     storageBucket: 'hollow-core.firebasestorage.app',
     measurementId: 'G-NJ7HWCH3E9',
   );
@@ -75,6 +82,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '215935023640',
     projectId: 'hollow-core',
     authDomain: 'hollow-core.firebaseapp.com',
+    databaseURL: _databaseUrl,
     storageBucket: 'hollow-core.firebasestorage.app',
     measurementId: 'G-NJ7HWCH3E9',
   );

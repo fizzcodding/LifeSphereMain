@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/virtual_pin.dart';
 import '../../providers/pin_provider.dart';
@@ -9,6 +10,7 @@ import '../../themes/app_theme.dart';
 import '../../utils/toast.dart';
 import '../../utils/virtual_pin_tile.dart';
 import '../../widgets/sidebar.dart';
+import '../../widgets/sphere_ui.dart';
 import 'add_pin_dialog.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
@@ -21,7 +23,7 @@ class DashboardScreen extends ConsumerStatefulWidget {
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   void _showEditSheet(VirtualPin pin) {
     final labelCtrl = TextEditingController(text: pin.label);
-    final pinCtrl   = TextEditingController(text: pin.pin.toString());
+    final pinCtrl = TextEditingController(text: pin.pin.toString());
 
     showModalBottomSheet(
       context: context,
@@ -30,10 +32,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       builder: (ctx) => _GlassSheet(
         child: Padding(
           padding: EdgeInsets.only(
-            left: AppTheme.sp20,
-            right: AppTheme.sp20,
-            top: AppTheme.sp8,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + AppTheme.sp32,
+            left: 22,
+            right: 22,
+            top: 12,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 28,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -41,51 +43,51 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             children: [
               Center(
                 child: Container(
-                  width: 36,
+                  width: 40,
                   height: 4,
-                  margin: const EdgeInsets.only(bottom: AppTheme.sp20),
+                  margin: const EdgeInsets.only(bottom: 18),
                   decoration: BoxDecoration(
-                    color: AppTheme.opaqueSeparator,
-                    borderRadius: BorderRadius.circular(2),
+                    color: AppTheme.separator,
+                    borderRadius: BorderRadius.circular(999),
                   ),
                 ),
               ),
               const Text(
                 'Edit Device',
                 style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.2,
+                  fontFamily: 'Poppins',
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: AppTheme.sp20),
+              const SizedBox(height: 18),
               TextField(
                 controller: labelCtrl,
                 autofocus: true,
                 decoration: const InputDecoration(labelText: 'Label'),
               ),
-              const SizedBox(height: AppTheme.sp12),
+              const SizedBox(height: 12),
               TextField(
                 controller: pinCtrl,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(labelText: 'Pin Number'),
               ),
-              const SizedBox(height: AppTheme.sp24),
+              const SizedBox(height: 22),
               Row(
                 children: [
                   Expanded(
-                    child: TextButton(
+                    child: OutlinedButton(
                       onPressed: () => Navigator.pop(ctx),
                       child: const Text('Cancel'),
                     ),
                   ),
-                  const SizedBox(width: AppTheme.sp12),
+                  const SizedBox(width: 12),
                   Expanded(
                     flex: 2,
                     child: ElevatedButton(
                       onPressed: () async {
                         final label = labelCtrl.text.trim();
-                        final num   = int.tryParse(pinCtrl.text.trim());
+                        final num = int.tryParse(pinCtrl.text.trim());
                         if (label.isEmpty || num == null) {
                           showErrorToast('Invalid inputs.');
                           return;
@@ -98,7 +100,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           showErrorToast('Could not save.');
                         }
                       },
-                      child: const Text('Save'),
+                      child: const Text('Save Changes'),
                     ),
                   ),
                 ],
@@ -117,45 +119,51 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       builder: (sheet) => _GlassSheet(
         child: SafeArea(
           top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppTheme.sp16,
-                  vertical: AppTheme.sp8,
-                ),
-                child: Text(
-                  pin.label,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppTheme.labelSecondary,
-                    letterSpacing: 0.07,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: AppTheme.separator,
+                    borderRadius: BorderRadius.circular(999),
                   ),
                 ),
-              ),
-              const Divider(height: 0.5),
-              _SheetAction(
-                icon: Icons.edit_rounded,
-                label: 'Edit',
-                onTap: () {
-                  Navigator.pop(sheet);
-                  _showEditSheet(pin);
-                },
-              ),
-              const Divider(height: 0.5, indent: _sp56),
-              _SheetAction(
-                icon: Icons.delete_rounded,
-                label: 'Delete',
-                destructive: true,
-                onTap: () async {
-                  Navigator.pop(sheet);
-                  await DatabaseService.deletePin(pin.id);
-                  showSuccessToast('Deleted.');
-                },
-              ),
-              const SizedBox(height: AppTheme.sp8),
-            ],
+                Text(
+                  pin.label,
+                  style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.labelSecondary,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _SheetAction(
+                  icon: Icons.edit_rounded,
+                  label: 'Edit Device',
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    _showEditSheet(pin);
+                  },
+                ),
+                const SizedBox(height: 8),
+                _SheetAction(
+                  icon: Icons.delete_rounded,
+                  label: 'Delete Device',
+                  destructive: true,
+                  onTap: () async {
+                    Navigator.pop(sheet);
+                    await DatabaseService.deletePin(pin.id);
+                    showSuccessToast('Deleted.');
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -168,7 +176,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       showSuccessToast('GPS stopped.');
     } else {
       final ok = await LocationService.startTracking();
-      ok ? showSuccessToast('GPS tracking on.') : showErrorToast('GPS failed to start.');
+      ok
+          ? showSuccessToast('GPS tracking on.')
+          : showErrorToast('GPS failed to start.');
     }
     if (mounted) setState(() {});
   }
@@ -176,91 +186,118 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final pinAsync = ref.watch(pinProvider);
+    final gpsOn = LocationService.isTracking;
 
     return Scaffold(
       backgroundColor: AppTheme.background,
-      extendBodyBehindAppBar: true,
-      appBar: _GlassAppBar(
-        title: const AppLogoTitle(),
-        actions: [
-          IconButton(
-            tooltip: 'GPS',
-            icon: Icon(
-              LocationService.isTracking
-                  ? Icons.location_on_rounded
-                  : Icons.location_off_rounded,
-              size: 22,
-            ),
-            color: LocationService.isTracking
-                ? AppTheme.systemGreen
-                : AppTheme.labelTertiary,
-            onPressed: _toggleGps,
+      extendBody: true,
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: SphereTapScale(
+          onTap: () => showDialog(
+            context: context,
+            builder: (_) => const AddPinDialog(),
           ),
-          const AppLogoutButton(),
-        ],
-      ),
-      floatingActionButton: _AppleFAB(
-        onPressed: () => showDialog(
-          context: context,
-          builder: (_) => const AddPinDialog(),
+          child: Container(
+            width: 58,
+            height: 58,
+            decoration: BoxDecoration(
+              color: AppTheme.obsidian,
+              shape: BoxShape.circle,
+              boxShadow: AppTheme.darkCardShadow,
+            ),
+            child: const Icon(Icons.add_rounded, color: AppTheme.volt, size: 28),
+          ),
         ),
       ),
       bottomNavigationBar: const AppBottomNav(currentRoute: '/dashboard'),
-      body: pinAsync.when(
-        data: (pins) => pins.isEmpty
-            ? const _EmptyState()
-            : _PinList(pins: pins, onLongPress: _showActionsSheet),
-        loading: () => const Center(
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
-        error: (err, _) => Center(
-          child: Text(
-            'Could not load devices.',
-            style: const TextStyle(color: AppTheme.labelSecondary),
+      body: SphereAmbientBackground(
+        child: pinAsync.when(
+          data: (pins) {
+            final activeCount = pins.where((p) => p.state).length;
+            final ratio = pins.isEmpty ? 0.0 : activeCount / pins.length;
+
+            return CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: SphereHeroHeader(
+                    eyebrow: 'SphereCore Hub',
+                    title: 'Your smart home\nsnapshot for today',
+                    badgeLabel: gpsOn ? 'GPS Live' : 'Connected',
+                    badgeIcon: gpsOn
+                        ? Icons.my_location_rounded
+                        : Icons.bolt_rounded,
+                    actions: [
+                      SphereRoundIconButton(
+                        tooltip: gpsOn ? 'Stop GPS' : 'Start GPS',
+                        icon: gpsOn
+                            ? Icons.location_on_rounded
+                            : Icons.location_off_rounded,
+                        backgroundColor: gpsOn
+                            ? AppTheme.secondary
+                            : Colors.white.withValues(alpha: 0.62),
+                        iconColor: gpsOn ? Colors.white : AppTheme.primary,
+                        onTap: _toggleGps,
+                      ),
+                      const AppLogoutButton(onHero: true),
+                    ],
+                    bottomChild: SphereDarkProgressCard(
+                      icon: Icons.devices_other_rounded,
+                      title: 'Active Devices',
+                      subtitle: pins.isEmpty
+                          ? 'Add a virtual pin to begin'
+                          : '$activeCount of ${pins.length} running now',
+                      value: '$activeCount/${pins.length}',
+                      valueLabel: 'Active',
+                      progress: ratio,
+                      ringColor: AppTheme.secondary,
+                    ),
+                  ),
+                ),
+                if (pins.isEmpty)
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: _EmptyState(),
+                  )
+                else ...[
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+                    sliver: SliverToBoxAdapter(
+                      child: SectionHeader(
+                        'Your Devices',
+                        trailing: '${pins.length} total',
+                      ),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
+                    sliver: SliverList.separated(
+                      itemCount: pins.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final pin = pins[index];
+                        return VirtualPinTile(
+                          pin: pin,
+                          onLongPress: () => _showActionsSheet(pin),
+                        )
+                            .animate()
+                            .fadeIn(duration: 280.ms, delay: (index * 40).ms)
+                            .slideY(begin: 0.06, end: 0);
+                      },
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
+          loading: () => const Center(
+            child: CircularProgressIndicator(strokeWidth: 2.5),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-// -------- sub-widgets --------
-
-class _GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
-  final Widget title;
-  final List<Widget> actions;
-
-  const _GlassAppBar({required this.title, required this.actions});
-
-  @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
-
-  @override
-  Widget build(BuildContext context) {
-    final topPad = MediaQuery.of(context).padding.top;
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: Container(
-          height: kToolbarHeight + topPad,
-          padding: EdgeInsets.only(top: topPad),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.82),
-            border: Border(
-              bottom: BorderSide(
-                color: AppTheme.opaqueSeparator.withValues(alpha: 0.5),
-                width: 0.5,
-              ),
+          error: (_, _) => const Center(
+            child: Text(
+              'Could not load devices.',
+              style: TextStyle(color: AppTheme.labelSecondary),
             ),
-          ),
-          child: Row(
-            children: [
-              const SizedBox(width: AppTheme.sp16),
-              title,
-              const Spacer(),
-              ...actions,
-              const SizedBox(width: AppTheme.sp8),
-            ],
           ),
         ),
       ),
@@ -283,15 +320,9 @@ class _GlassSheet extends StatelessWidget {
         filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.9),
+            color: Colors.white.withValues(alpha: 0.94),
             borderRadius: const BorderRadius.vertical(
               top: Radius.circular(AppTheme.radiusXl),
-            ),
-            border: Border(
-              top: BorderSide(
-                color: Colors.white.withValues(alpha: 0.5),
-                width: 0.5,
-              ),
             ),
           ),
           child: child,
@@ -317,95 +348,27 @@ class _SheetAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = destructive ? AppTheme.danger : AppTheme.label;
-    return ListTile(
-      leading: Icon(icon, color: color, size: 20),
-      title: Text(
-        label,
-        style: TextStyle(
-          fontSize: 17,
-          color: color,
-          letterSpacing: -0.41,
-        ),
-      ),
+    return SphereFrostedCard(
       onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: AppTheme.sp20,
-        vertical: AppTheme.sp4,
-      ),
-    );
-  }
-}
-
-class _PinList extends StatelessWidget {
-  final List<VirtualPin> pins;
-  final void Function(VirtualPin) onLongPress;
-
-  const _PinList({required this.pins, required this.onLongPress});
-
-  @override
-  Widget build(BuildContext context) {
-    final topPad = MediaQuery.of(context).padding.top + kToolbarHeight;
-    return ListView.builder(
-      padding: EdgeInsets.fromLTRB(
-        AppTheme.sp16,
-        topPad + AppTheme.sp16,
-        AppTheme.sp16,
-        120,
-      ),
-      itemCount: pins.length + 1,
-      itemBuilder: (context, index) {
-        if (index == 0) {
-          return const SectionHeader('Devices');
-        }
-        final pin = pins[index - 1];
-        final isLast = index == pins.length;
-        final isFirst = index == 1;
-        return _PinCell(
-          pin: pin,
-          isFirst: isFirst,
-          isLast: isLast,
-          onLongPress: () => onLongPress(pin),
-        );
-      },
-    );
-  }
-}
-
-class _PinCell extends StatelessWidget {
-  final VirtualPin pin;
-  final bool isFirst;
-  final bool isLast;
-  final VoidCallback onLongPress;
-
-  const _PinCell({
-    required this.pin,
-    required this.isFirst,
-    required this.isLast,
-    required this.onLongPress,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.vertical(
-      top: isFirst ? const Radius.circular(AppTheme.radiusMd) : Radius.zero,
-      bottom: isLast ? const Radius.circular(AppTheme.radiusMd) : Radius.zero,
-    );
-
-    return Material(
-      color: AppTheme.surface,
-      borderRadius: radius,
-      child: InkWell(
-        borderRadius: radius,
-        onLongPress: onLongPress,
-        splashColor: AppTheme.accent.withValues(alpha: 0.06),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            VirtualPinTile(pin: pin),
-            if (!isLast)
-              const Divider(height: 0.5, indent: AppTheme.sp16),
-          ],
-        ),
+      color: destructive
+          ? AppTheme.danger.withValues(alpha: 0.08)
+          : AppTheme.background,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      radius: 20,
+      child: Row(
+        children: [
+          Icon(icon, color: color, size: 20),
+          const SizedBox(width: 12),
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -418,67 +381,41 @@ class _EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppTheme.sp32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: AppTheme.accent.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
+        padding: const EdgeInsets.fromLTRB(28, 12, 28, 110),
+        child: SphereFrostedCard(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SphereIconBadge(
+                icon: Icons.grid_view_rounded,
+                color: AppTheme.heroStart,
+                size: 64,
+                iconSize: 30,
               ),
-              child: const Icon(
-                Icons.square_rounded,
-                size: 36,
-                color: AppTheme.accent,
+              const SizedBox(height: 18),
+              const Text(
+                'No Devices Yet',
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
-            const SizedBox(height: AppTheme.sp20),
-            const Text(
-              'No Devices',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-                letterSpacing: -0.2,
+              const SizedBox(height: 6),
+              const Text(
+                'Tap the + button to add your first virtual pin.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 13.5,
+                  color: AppTheme.labelSecondary,
+                ),
               ),
-            ),
-            const SizedBox(height: AppTheme.sp8),
-            const Text(
-              'Tap the + button to add your first virtual pin.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 15,
-                color: AppTheme.labelSecondary,
-                letterSpacing: -0.24,
-                height: 1.4,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
-
-class _AppleFAB extends StatelessWidget {
-  final VoidCallback onPressed;
-
-  const _AppleFAB({required this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    return FloatingActionButton(
-      onPressed: onPressed,
-      backgroundColor: AppTheme.accent,
-      foregroundColor: Colors.white,
-      elevation: 4,
-      shape: const CircleBorder(),
-      child: const Icon(Icons.add_rounded, size: 28),
-    );
-  }
-}
-
-// Convenience spacing constant used in sheets
-const double _sp56 = 56.0;

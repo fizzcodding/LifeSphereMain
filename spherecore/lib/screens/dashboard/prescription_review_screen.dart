@@ -9,14 +9,8 @@ import '../../services/prescription/prescription_reminder_mapper.dart';
 import '../../services/reminder_service.dart';
 import '../../themes/app_theme.dart';
 import '../../utils/toast.dart';
-import '../../widgets/sidebar.dart';
+import '../../widgets/sphere_ui.dart';
 
-/// Review step: every OCR-extracted medication is shown as an editable card
-/// with uncertainty flags, reminder configuration, duplicate checks, and a
-/// mandatory explicit confirmation before anything is saved.
-///
-/// Unconfirmed output never reaches the reminder system — saving happens
-/// only through the Confirm action below.
 class PrescriptionReviewScreen extends StatefulWidget {
   final PrescriptionScanResult result;
   final Uint8List? previewBytes;
@@ -47,12 +41,8 @@ class _PrescriptionReviewScreenState extends State<PrescriptionReviewScreen> {
   List<TimeOfDay> _initialTimes(PrescriptionMedication m) {
     final fromFreq = PrescriptionReminderMapper.timesFromFrequency(m.frequency);
     if (fromFreq.isNotEmpty) return fromFreq;
-    // Frequency was unreadable/unknown — the card prompts the user to pick
-    // times manually rather than the system inventing them.
     return [];
   }
-
-  // ------------------------------------------------------------- operations
 
   void _removeAt(int i) {
     setState(() => _meds.removeAt(i));
@@ -64,12 +54,10 @@ class _PrescriptionReviewScreenState extends State<PrescriptionReviewScreen> {
     setState(() {
       _meds.add(_EditableMed(
         medication: PrescriptionMedication(name: ''),
-        times: const [],
+        times: [],
       ));
     });
   }
-
-  // -------------------------------------------------------------- validation
 
   bool _hasBlockingIssues() => _meds.isEmpty;
 
@@ -85,10 +73,7 @@ class _PrescriptionReviewScreenState extends State<PrescriptionReviewScreen> {
 
   bool _isReady(_EditableMed m) => _issuesFor(m).isEmpty;
 
-  // ------------------------------------------------------------------- save
-
   Future<void> _confirm() async {
-    // Block rows with missing essentials; everything else was user-editable.
     for (final m in _meds) {
       if (!_isReady(m)) {
         showErrorToast('Complete the highlighted fields before confirming.');
@@ -100,7 +85,6 @@ class _PrescriptionReviewScreenState extends State<PrescriptionReviewScreen> {
       return;
     }
 
-    // Duplicate detection against existing reminders.
     final existing = await ReminderService.getReminders().first;
     final duplicates = <_EditableMed, List<ReminderWithId>>{};
     for (final m in _meds) {
@@ -185,7 +169,6 @@ class _PrescriptionReviewScreenState extends State<PrescriptionReviewScreen> {
       if (!mounted) return;
       showSuccessToast('$count reminder${count == 1 ? '' : 's'} created '
           'from prescription.');
-      // Scan screen used pushReplacement, so one pop returns to reminders.
       Navigator.pop(context);
     } catch (_) {
       if (!mounted) return;
@@ -196,25 +179,39 @@ class _PrescriptionReviewScreenState extends State<PrescriptionReviewScreen> {
     }
   }
 
-  // ------------------------------------------------------------------- build
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppTheme.background,
       appBar: AppBar(
+        leading: Padding(
+          padding: const EdgeInsets.all(8),
+          child: SphereRoundIconButton(
+            icon: Icons.arrow_back_ios_new_rounded,
+            backgroundColor: AppTheme.surface,
+            iconColor: AppTheme.obsidian,
+            iconSize: 17,
+            onTap: _rejectScan,
+          ),
+        ),
         title: const Text('Review Prescription'),
         actions: [
-          IconButton(
-            tooltip: 'Reject scan',
-            icon: const Icon(Icons.delete_sweep_rounded),
-            onPressed: () => _rejectScan(),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: SphereRoundIconButton(
+              tooltip: 'Reject scan',
+              icon: Icons.delete_sweep_rounded,
+              backgroundColor: AppTheme.danger.withValues(alpha: 0.12),
+              iconColor: AppTheme.danger,
+              onTap: _rejectScan,
+            ),
           ),
         ],
       ),
       body: _meds.isEmpty
           ? _buildEmpty()
           : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 120),
               itemCount: _meds.length,
               separatorBuilder: (_, _) => const SizedBox(height: 14),
               itemBuilder: (context, i) => _MedicationCard(
@@ -230,8 +227,19 @@ class _PrescriptionReviewScreenState extends State<PrescriptionReviewScreen> {
           ? null
           : FloatingActionButton.extended(
               onPressed: _addBlank,
+              backgroundColor: AppTheme.obsidian,
+              foregroundColor: AppTheme.volt,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(999),
+              ),
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Add Medicine'),
+              label: const Text(
+                'Add Medicine',
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
     );
   }
@@ -239,18 +247,43 @@ class _PrescriptionReviewScreenState extends State<PrescriptionReviewScreen> {
   Widget _buildEmpty() {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: PremiumPanel(
+        padding: const EdgeInsets.all(28),
+        child: SphereFrostedCard(
+          padding: const EdgeInsets.all(26),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.note_alt_outlined,
-                  size: 48, color: AppTheme.muted),
-              const SizedBox(height: 14),
-              Text('No medicines to review',
-                  style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 8),
-              const Text('Add one manually or go back and rescan.'),
+              const SphereIconBadge(
+                icon: Icons.note_alt_rounded,
+                color: AppTheme.heroStart,
+                size: 58,
+                iconSize: 28,
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'No medicines to review',
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Add one manually or go back and rescan.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 13.5,
+                  color: AppTheme.labelSecondary,
+                ),
+              ),
+              const SizedBox(height: 18),
+              ElevatedButton.icon(
+                onPressed: _addBlank,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Add Medicine'),
+              ),
             ],
           ),
         ),
@@ -261,20 +294,20 @@ class _PrescriptionReviewScreenState extends State<PrescriptionReviewScreen> {
   Widget _buildBottomBar() {
     return SafeArea(
       child: Container(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
         decoration: const BoxDecoration(
           color: AppTheme.surface,
-          border: Border(top: BorderSide(color: AppTheme.border)),
+          border: Border(top: BorderSide(color: AppTheme.opaqueSeparator)),
         ),
         child: Row(
           children: [
             Expanded(
               child: OutlinedButton(
-                onPressed: _saving ? null : () => _rejectScan(),
-                child: const Text('Reject Scan'),
+                onPressed: _saving ? null : _rejectScan,
+                child: const Text('Discard'),
               ),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 12),
             Expanded(
               flex: 2,
               child: ElevatedButton(
@@ -284,7 +317,9 @@ class _PrescriptionReviewScreenState extends State<PrescriptionReviewScreen> {
                         width: 20,
                         height: 20,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: AppTheme.surface),
+                          strokeWidth: 2.2,
+                          color: Colors.white,
+                        ),
                       )
                     : const Text('Confirm & Save'),
               ),
@@ -301,46 +336,40 @@ class _PrescriptionReviewScreenState extends State<PrescriptionReviewScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Reject This Scan?'),
         content: const Text(
-            'Nothing has been saved. You can scan again or add medicines '
-            'manually.'),
+          'Nothing has been saved. You can scan again or add medicines manually.',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('No')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('No'),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Yes, Discard',
-                style: TextStyle(color: AppTheme.danger)),
+            child: const Text(
+              'Yes, Discard',
+              style: TextStyle(color: AppTheme.danger),
+            ),
           ),
         ],
       ),
     );
     if (ok == true && mounted) {
-      Navigator.pop(context); // scan screen used pushReplacement
+      Navigator.pop(context);
     }
   }
 }
 
-/// Mutable review state for one medication card.
 class _EditableMed {
   final PrescriptionMedication medication;
   final List<TimeOfDay> times;
   final Set<String> days = PrescriptionReminderMapper.dayNames.toSet();
   String slot = '1';
   String note = '';
-
-  /// True while the reminder times are still the auto-derived defaults (i.e.
-  /// the user has not manually added or deleted any time chip).  When this is
-  /// true, editing the Frequency text field will re-derive the suggestions.
-  /// Once the user touches the time chips the flag becomes false and frequency
-  /// edits no longer overwrite the user's choices.
   bool timesAreDefault;
 
   _EditableMed({required this.medication, required this.times})
       : timesAreDefault = times.isNotEmpty;
 }
-
-// ------------------------------------------------------------------- card
 
 class _MedicationCard extends StatelessWidget {
   final _EditableMed med;
@@ -362,7 +391,8 @@ class _MedicationCard extends StatelessWidget {
     final issues = _issuesOf(med);
     final hasIssues = issues.isNotEmpty;
 
-    return PremiumPanel(
+    return SphereFrostedCard(
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -372,14 +402,15 @@ class _MedicationCard extends StatelessWidget {
                 width: 40,
                 height: 40,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppTheme.secondary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(14),
+                decoration: const BoxDecoration(
+                  color: AppTheme.obsidian,
+                  shape: BoxShape.circle,
                 ),
                 child: Text(
                   '${index + 1}',
                   style: const TextStyle(
-                    color: AppTheme.secondary,
+                    fontFamily: 'Poppins',
+                    color: AppTheme.volt,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -387,26 +418,37 @@ class _MedicationCard extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'Medicine ${index + 1}',
-                  style: Theme.of(context).textTheme.titleMedium,
+                  m.name.trim().isEmpty ? 'Medicine ${index + 1}' : m.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               _ConfidenceBadge(confidence: m.confidence),
-              IconButton(
+              const SizedBox(width: 6),
+              SphereRoundIconButton(
                 tooltip: 'Remove medicine',
-                icon: const Icon(Icons.close_rounded, size: 20),
-                onPressed: onRemove,
+                icon: Icons.close_rounded,
+                backgroundColor: AppTheme.background,
+                iconColor: AppTheme.labelSecondary,
+                size: 34,
+                iconSize: 17,
+                onTap: onRemove,
               ),
             ],
           ),
           if (hasIssues) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: AppTheme.danger.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(16),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -417,7 +459,11 @@ class _MedicationCard extends StatelessWidget {
                       child: Text(
                         '• $issue',
                         style: const TextStyle(
-                            color: AppTheme.danger, fontSize: 12.5),
+                          fontFamily: 'Poppins',
+                          color: AppTheme.danger,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                 ],
@@ -430,7 +476,10 @@ class _MedicationCard extends StatelessWidget {
             initialValue: m.name,
             uncertain: m.uncertainFields.contains('name'),
             hintText: 'Medicine name',
-            onChanged: (v) => m.name = v,
+            onChanged: (v) {
+              m.name = v;
+              onChanged();
+            },
           ),
           _Field(
             label: 'Dosage',
@@ -446,8 +495,6 @@ class _MedicationCard extends StatelessWidget {
             hintText: 'e.g. twice daily',
             onChanged: (v) {
               m.frequency = v;
-              // Re-derive suggested times only while the user has not yet
-              // manually edited the time chips.
               if (med.timesAreDefault) {
                 final derived =
                     PrescriptionReminderMapper.timesFromFrequency(v);
@@ -488,9 +535,9 @@ class _MedicationCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           _TimesEditor(med: med, onChanged: onChanged),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           _DaysEditor(med: med, onChanged: onChanged),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           _SlotEditor(med: med),
         ],
       ),
@@ -506,8 +553,6 @@ class _MedicationCard extends StatelessWidget {
   }
 }
 
-/// Shows extraction confidence; low values render as a visible warning so
-/// uncertain OCR output is obvious before confirmation.
 class _ConfidenceBadge extends StatelessWidget {
   final double confidence;
 
@@ -516,38 +561,17 @@ class _ConfidenceBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final low = confidence < 0.75;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: (low ? AppTheme.danger : AppTheme.secondary).withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            low ? Icons.warning_amber_rounded : Icons.verified_rounded,
-            size: 13,
-            color: low ? AppTheme.danger : AppTheme.secondary,
-          ),
-          const SizedBox(width: 5),
-          Text(
-            low ? 'Verify' : 'OK',
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              color: low ? AppTheme.danger : AppTheme.secondary,
-            ),
-          ),
-        ],
-      ),
+    return SphereStatusPill(
+      label: low ? 'Verify' : 'OK',
+      backgroundColor: low
+          ? AppTheme.danger.withValues(alpha: 0.12)
+          : AppTheme.mint.withValues(alpha: 0.16),
+      textColor: low ? AppTheme.danger : AppTheme.obsidian,
+      icon: low ? Icons.warning_amber_rounded : Icons.verified_rounded,
     );
   }
 }
 
-/// Labeled text field with an uncertainty marker for OCR-flagged fields.
-/// Stateful so a card recreated by the lazy ListView shows the user's
-/// current edits (via the model), not the original OCR text.
 class _Field extends StatefulWidget {
   final String label;
   final String initialValue;
@@ -591,18 +615,32 @@ class _FieldState extends State<_Field> {
         children: [
           Row(
             children: [
-              Text(widget.label,
-                  style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.muted)),
+              Text(
+                widget.label,
+                style: const TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.labelSecondary,
+                ),
+              ),
               if (widget.uncertain) ...[
                 const SizedBox(width: 6),
-                const Icon(Icons.help_outline_rounded,
-                    size: 14, color: AppTheme.danger),
+                const Icon(
+                  Icons.help_outline_rounded,
+                  size: 14,
+                  color: AppTheme.danger,
+                ),
                 const SizedBox(width: 3),
-                const Text('needs check',
-                    style: TextStyle(fontSize: 11, color: AppTheme.danger)),
+                const Text(
+                  'needs check',
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 11,
+                    color: AppTheme.danger,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ],
           ),
@@ -624,7 +662,6 @@ class _FieldState extends State<_Field> {
   }
 }
 
-/// Reminder times (existing schema: one reminder per time).
 class _TimesEditor extends StatelessWidget {
   final _EditableMed med;
   final VoidCallback onChanged;
@@ -637,14 +674,14 @@ class _TimesEditor extends StatelessWidget {
       initialTime: TimeOfDay.now(),
     );
     if (picked == null) return;
-    if (med.times.any((t) => t.hour == picked.hour && t.minute == picked.minute)) {
+    if (med.times
+        .any((t) => t.hour == picked.hour && t.minute == picked.minute)) {
       return;
     }
     med.times.add(picked);
-    med.times.sort((a, b) => (a.hour * 60 + a.minute)
-        .compareTo(b.hour * 60 + b.minute));
-    // The user has now made a deliberate choice — stop re-deriving on
-    // frequency edits.
+    med.times.sort(
+      (a, b) => (a.hour * 60 + a.minute).compareTo(b.hour * 60 + b.minute),
+    );
     med.timesAreDefault = false;
     onChanged();
   }
@@ -656,11 +693,15 @@ class _TimesEditor extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Text('Reminder Times',
-                style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.muted)),
+            const Text(
+              'Reminder Times',
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.labelSecondary,
+              ),
+            ),
             const Spacer(),
             TextButton.icon(
               onPressed: () async {
@@ -681,17 +722,20 @@ class _TimesEditor extends StatelessWidget {
                 label: Text(t.format(context)),
                 onDeleted: () {
                   med.times.remove(t);
-                  // User has manually modified the time list.
                   med.timesAreDefault = false;
                   onChanged();
                 },
-                backgroundColor: AppTheme.background,
-                side: const BorderSide(color: AppTheme.border),
+                backgroundColor: AppTheme.lavenderTint,
+                side: BorderSide.none,
               ),
             if (med.times.isEmpty)
               const Text(
-                'No time set — add at least one.',
-                style: TextStyle(fontSize: 12.5, color: AppTheme.danger),
+                'No time set. Add at least one.',
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 12.5,
+                  color: AppTheme.danger,
+                ),
               ),
           ],
         ),
@@ -700,7 +744,6 @@ class _TimesEditor extends StatelessWidget {
   }
 }
 
-/// Days-of-week editor, matching AddReminderDialog's chips.
 class _DaysEditor extends StatelessWidget {
   final _EditableMed med;
   final VoidCallback onChanged;
@@ -712,11 +755,15 @@ class _DaysEditor extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Repeat On',
-            style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.muted)),
+        const Text(
+          'Repeat On',
+          style: TextStyle(
+            fontFamily: 'Poppins',
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: AppTheme.labelSecondary,
+          ),
+        ),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -724,12 +771,20 @@ class _DaysEditor extends StatelessWidget {
           children: PrescriptionReminderMapper.dayNames.map((day) {
             final sel = med.days.contains(day);
             return FilterChip(
-              label: Text(day),
+              label: Text(
+                day,
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  color: sel ? AppTheme.volt : AppTheme.labelSecondary,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                ),
+              ),
               selected: sel,
-              selectedColor: AppTheme.secondary.withValues(alpha: 0.18),
-              checkmarkColor: AppTheme.primary,
+              showCheckmark: false,
+              selectedColor: AppTheme.obsidian,
               backgroundColor: AppTheme.background,
-              side: BorderSide(color: sel ? AppTheme.secondary : AppTheme.border),
+              side: BorderSide.none,
               onSelected: (v) {
                 v ? med.days.add(day) : med.days.remove(day);
                 onChanged();
@@ -742,7 +797,6 @@ class _DaysEditor extends StatelessWidget {
   }
 }
 
-/// Dispenser slot selector — always user-chosen, never inferred from OCR.
 class _SlotEditor extends StatelessWidget {
   final _EditableMed med;
 

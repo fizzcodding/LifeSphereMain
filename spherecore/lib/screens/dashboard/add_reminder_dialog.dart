@@ -45,7 +45,8 @@ class _AddReminderDialogState extends State<AddReminderDialog> {
 
   TimeOfDay? _parseTime(String? value) {
     if (value == null) return null;
-    final m = RegExp(r'^(\d{1,2}):(\d{2})\s?(AM|PM)$', caseSensitive: false).firstMatch(value);
+    final m = RegExp(r'^(\d{1,2}):(\d{2})\s?(AM|PM)$', caseSensitive: false)
+        .firstMatch(value);
     if (m == null) return null;
     var h = int.parse(m.group(1)!);
     final min = int.parse(m.group(2)!);
@@ -55,7 +56,10 @@ class _AddReminderDialogState extends State<AddReminderDialog> {
   }
 
   Future<void> _pickTime() async {
-    final picked = await showTimePicker(context: context, initialTime: _time ?? TimeOfDay.now());
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _time ?? TimeOfDay.now(),
+    );
     if (picked != null) setState(() => _time = picked);
   }
 
@@ -115,46 +119,70 @@ class _AddReminderDialogState extends State<AddReminderDialog> {
           children: [
             TextField(
               controller: _nameCtrl,
-              decoration: const InputDecoration(labelText: 'Medicine Name'),
+              decoration: const InputDecoration(
+                labelText: 'Medicine Name',
+                prefixIcon: Icon(Icons.medication_rounded),
+              ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             DropdownButtonFormField<String>(
               initialValue: _slot,
-              decoration: const InputDecoration(labelText: 'Slot'),
+              decoration: const InputDecoration(
+                labelText: 'Dispenser Slot',
+                prefixIcon: Icon(Icons.inventory_2_rounded),
+              ),
               items: _slots
                   .map((s) => DropdownMenuItem(value: s, child: Text('Slot $s')))
                   .toList(),
-              onChanged: (v) { if (v != null) setState(() => _slot = v); },
+              onChanged: (v) {
+                if (v != null) setState(() => _slot = v);
+              },
             ),
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: _pickTime,
-              icon: const Icon(Icons.access_time_rounded),
-              label: Text(_time == null ? 'Pick Time' : _time!.format(context)),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _pickTime,
+                icon: const Icon(Icons.access_time_rounded, size: 19),
+                label: Text(_time == null ? 'Pick Time' : _time!.format(context)),
+              ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: _days.map((day) {
                 final sel = _selectedDays.contains(day);
                 return FilterChip(
-                  label: Text(day),
+                  label: Text(
+                    day,
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      color: sel ? AppTheme.volt : AppTheme.labelSecondary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
                   selected: sel,
-                  selectedColor: AppTheme.secondary.withValues(alpha: 0.18),
-                  checkmarkColor: AppTheme.primary,
+                  showCheckmark: false,
+                  selectedColor: AppTheme.obsidian,
                   backgroundColor: AppTheme.background,
-                  side: BorderSide(color: sel ? AppTheme.secondary : AppTheme.border),
+                  side: BorderSide.none,
                   onSelected: (v) {
-                    setState(() => v ? _selectedDays.add(day) : _selectedDays.remove(day));
+                    setState(() => v
+                        ? _selectedDays.add(day)
+                        : _selectedDays.remove(day));
                   },
                 );
               }).toList(),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             TextField(
               controller: _noteCtrl,
-              decoration: const InputDecoration(labelText: 'Note'),
+              decoration: const InputDecoration(
+                labelText: 'Note',
+                prefixIcon: Icon(Icons.notes_rounded),
+              ),
             ),
           ],
         ),
@@ -166,11 +194,17 @@ class _AddReminderDialogState extends State<AddReminderDialog> {
         ),
         ElevatedButton(
           onPressed: _loading ? null : _save,
+          style: ElevatedButton.styleFrom(
+            minimumSize: const Size(110, 44),
+          ),
           child: _loading
               ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.surface),
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppTheme.surface,
+                  ),
                 )
               : Text(editing ? 'Update' : 'Create'),
         ),

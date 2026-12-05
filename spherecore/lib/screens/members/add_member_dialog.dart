@@ -5,6 +5,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../services/members_service.dart';
 import '../../themes/app_theme.dart';
 import '../../utils/toast.dart';
+import '../../widgets/sphere_ui.dart';
 
 class AddMemberDialog extends StatefulWidget {
   const AddMemberDialog({super.key});
@@ -55,19 +56,31 @@ class _AddMemberDialogState extends State<AddMemberDialog> {
     showModalBottomSheet(
       context: context,
       builder: (ctx) => SafeArea(
-        child: Wrap(
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_library),
-              title: const Text('Gallery'),
-              onTap: () { Navigator.of(ctx).pop(); _pickImage(ImageSource.gallery); },
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_camera),
-              title: const Text('Camera'),
-              onTap: () { Navigator.of(ctx).pop(); _pickImage(ImageSource.camera); },
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_library_rounded,
+                    color: AppTheme.heroStart),
+                title: const Text('Gallery'),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _pickImage(ImageSource.gallery);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_camera_rounded,
+                    color: AppTheme.heroStart),
+                title: const Text('Camera'),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _pickImage(ImageSource.camera);
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -75,8 +88,14 @@ class _AddMemberDialogState extends State<AddMemberDialog> {
 
   Future<void> _save() async {
     final name = _nameCtrl.text.trim();
-    if (name.isEmpty) { showErrorToast('Please enter a name.'); return; }
-    if (_image == null) { showErrorToast('Please capture or select an image.'); return; }
+    if (name.isEmpty) {
+      showErrorToast('Please enter a name.');
+      return;
+    }
+    if (_image == null) {
+      showErrorToast('Please capture or select an image.');
+      return;
+    }
 
     setState(() => _loading = true);
 
@@ -103,43 +122,56 @@ class _AddMemberDialogState extends State<AddMemberDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            GestureDetector(
+            SphereTapScale(
               onTap: () => _showSourcePicker(context),
               child: Container(
-                width: 120,
-                height: 120,
+                width: 112,
+                height: 112,
                 decoration: BoxDecoration(
-                  color: AppTheme.secondary.withValues(alpha: 0.12),
+                  color: AppTheme.lavenderTint,
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: AppTheme.secondary.withValues(alpha: 0.28),
-                    width: 2,
+                    color: AppTheme.heroStart.withValues(alpha: 0.4),
+                    width: 2.2,
                   ),
                 ),
                 child: _image != null
                     ? ClipOval(
-                        child: Image.file(_image!, width: 120, height: 120, fit: BoxFit.cover),
+                        child: Image.file(
+                          _image!,
+                          width: 112,
+                          height: 112,
+                          fit: BoxFit.cover,
+                        ),
                       )
-                    : Icon(Icons.add_a_photo_rounded, size: 40, color: AppTheme.primary),
+                    : const Icon(
+                        Icons.add_a_photo_rounded,
+                        size: 36,
+                        color: AppTheme.heroStart,
+                      ),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             TextField(
               controller: _nameCtrl,
               decoration: const InputDecoration(
                 labelText: 'Full Name',
-                prefixIcon: Icon(Icons.person),
+                prefixIcon: Icon(Icons.person_rounded),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             DropdownButtonFormField<String>(
               initialValue: _role,
               decoration: const InputDecoration(
                 labelText: 'Role',
-                prefixIcon: Icon(Icons.badge),
+                prefixIcon: Icon(Icons.badge_rounded),
               ),
-              items: _roles.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
-              onChanged: (v) { if (v != null) setState(() => _role = v); },
+              items: _roles
+                  .map((r) => DropdownMenuItem(value: r, child: Text(r)))
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) setState(() => _role = v);
+              },
             ),
           ],
         ),
@@ -151,11 +183,17 @@ class _AddMemberDialogState extends State<AddMemberDialog> {
         ),
         ElevatedButton(
           onPressed: _loading ? null : _save,
+          style: ElevatedButton.styleFrom(
+            minimumSize: const Size(124, 44),
+          ),
           child: _loading
               ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.surface),
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppTheme.surface,
+                  ),
                 )
               : const Text('Save Member'),
         ),

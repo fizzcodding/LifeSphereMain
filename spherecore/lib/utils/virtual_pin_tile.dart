@@ -1,44 +1,34 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models/virtual_pin.dart';
 import '../services/database_service.dart';
 import '../themes/app_theme.dart';
 import '../utils/toast.dart';
-import '../widgets/sidebar.dart';
+import '../widgets/sphere_ui.dart';
 
 class VirtualPinTile extends StatelessWidget {
   final VirtualPin pin;
+  final VoidCallback? onLongPress;
 
-  const VirtualPinTile({super.key, required this.pin});
+  const VirtualPinTile({super.key, required this.pin, this.onLongPress});
 
   @override
   Widget build(BuildContext context) {
     final active = pin.state;
-    return PremiumPanel(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    return SphereFrostedCard(
+      onLongPress: onLongPress,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      radius: 22,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: active
-                  ? AppTheme.secondary.withValues(alpha: 0.16)
-                  : AppTheme.background,
-              shape: BoxShape.circle,
-            ),
-            child: Text(
-              pin.pin.toString(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: active ? AppTheme.secondary : AppTheme.muted,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+          SphereIconBadge(
+            icon: active ? Icons.power_rounded : Icons.power_settings_new_rounded,
+            color: active ? AppTheme.badgeOrange : AppTheme.pillDark,
+            size: 42,
+            iconSize: 19,
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -48,48 +38,66 @@ class VirtualPinTile extends StatelessWidget {
                   pin.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  active ? 'Active' : 'Inactive',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: active ? AppTheme.secondary : AppTheme.muted,
-                    fontWeight: FontWeight.w700,
+                  style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w500,
+                    color: AppTheme.ink,
                   ),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 112,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Switch(
-                  value: active,
-                  onChanged: (value) {
-                    DatabaseService.togglePinState(pin.id, value);
-                  },
-                ),
-                PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_horiz_rounded),
-                  onSelected: (value) => _handleMenu(context, value),
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'edit_label', child: Text('Edit Label')),
-                    PopupMenuItem(value: 'edit_pin', child: Text('Edit Pin')),
-                    PopupMenuItem(value: 'delete', child: Text('Delete')),
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    SphereStatusPill(
+                      label: active ? 'Good' : 'Standby',
+                      backgroundColor: active
+                          ? AppTheme.pillDark
+                          : Colors.white.withValues(alpha: 0.6),
+                      textColor: active ? Colors.white : AppTheme.labelSecondary,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Pin ${pin.pin}',
+                      style: const TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w400,
+                        color: AppTheme.labelSecondary,
+                      ),
+                    ),
                   ],
                 ),
               ],
             ),
+          ),
+          const SizedBox(width: 8),
+          Switch(
+            value: active,
+            onChanged: (value) {
+              HapticFeedback.lightImpact();
+              DatabaseService.togglePinState(pin.id, value);
+            },
+          ),
+          PopupMenuButton<String>(
+            icon: const Icon(
+              Icons.more_horiz_rounded,
+              color: AppTheme.labelSecondary,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+            onSelected: (value) => _handleMenu(context, value),
+            itemBuilder: (context) => const [
+              PopupMenuItem(value: 'edit_label', child: Text('Edit Label')),
+              PopupMenuItem(value: 'edit_pin', child: Text('Edit Pin')),
+              PopupMenuItem(
+                value: 'delete',
+                child: Text(
+                  'Delete',
+                  style: TextStyle(color: AppTheme.danger),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -106,7 +114,8 @@ class VirtualPinTile extends StatelessWidget {
         }
         return;
       case 'edit_pin':
-        final value = await _editDialog(context, 'Edit Pin Number', pin.pin.toString());
+        final value =
+            await _editDialog(context, 'Edit Pin Number', pin.pin.toString());
         final num = int.tryParse(value ?? '');
         if (num == null) {
           showErrorToast('Invalid pin number.');
@@ -125,7 +134,8 @@ class VirtualPinTile extends StatelessWidget {
     }
   }
 
-  Future<String?> _editDialog(BuildContext context, String title, String initial) {
+  Future<String?> _editDialog(
+      BuildContext context, String title, String initial) {
     final ctrl = TextEditingController(text: initial);
     return showDialog<String>(
       context: context,
@@ -133,7 +143,10 @@ class VirtualPinTile extends StatelessWidget {
         title: Text(title),
         content: TextField(controller: ctrl, autofocus: true),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, ctrl.text),
             child: const Text('Save'),
@@ -145,15 +158,25 @@ class VirtualPinTile extends StatelessWidget {
 
   Future<bool> _deleteConfirm(BuildContext context) async {
     return await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete Pin'),
-        content: const Text('Are you sure you want to delete this pin?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
-        ],
-      ),
-    ) ?? false;
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Delete Pin'),
+            content: const Text('Are you sure you want to delete this pin?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text(
+                  'Delete',
+                  style: TextStyle(color: AppTheme.danger),
+                ),
+              ),
+            ],
+          ),
+        ) ??
+        false;
   }
 }

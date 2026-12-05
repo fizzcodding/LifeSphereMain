@@ -12,3 +12,4 @@ vital32/data/chb-mit/*.edf
 vital32/firmware/secrets.h
 vital32/firmware/vital32/secrets.h
 vital32/models/*.keras
+hollowrover/dispenser/sg90_tray_dispenser/sg90_tray_dispenser.ino

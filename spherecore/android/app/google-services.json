@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "215935023640",
+    "project_id": "hollow-core",
+    "storage_bucket": "hollow-core.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:215935023640:android:bbf1701bade8e631a1616d",
+        "android_client_info": {
+          "package_name": "com.example.hollow_core"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBI_aA-Z_lMp81CgUlo2XDaSxOHtiOga0Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:215935023640:android:2d339fc87d824655a1616d",
+        "android_client_info": {
+          "package_name": "com.example.untitled"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBI_aA-Z_lMp81CgUlo2XDaSxOHtiOga0Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

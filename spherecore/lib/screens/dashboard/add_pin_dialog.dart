@@ -33,7 +33,9 @@ class _AddPinDialogState extends State<AddPinDialog> {
 
     setState(() => _loading = true);
     try {
-      await DatabaseService.addPin(VirtualPin(id: '', label: label, pin: pin, state: false));
+      await DatabaseService.addPin(
+        VirtualPin(id: '', label: label, pin: pin, state: false),
+      );
       showSuccessToast('Pin added');
       if (mounted) Navigator.pop(context);
     } catch (_) {
@@ -52,13 +54,19 @@ class _AddPinDialogState extends State<AddPinDialog> {
         children: [
           TextField(
             controller: _labelCtrl,
-            decoration: const InputDecoration(labelText: 'Label'),
+            decoration: const InputDecoration(
+              labelText: 'Device Label',
+              prefixIcon: Icon(Icons.label_rounded),
+            ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
           TextField(
             controller: _pinCtrl,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Pin'),
+            decoration: const InputDecoration(
+              labelText: 'Pin Number',
+              prefixIcon: Icon(Icons.pin_rounded),
+            ),
           ),
         ],
       ),
@@ -69,13 +77,19 @@ class _AddPinDialogState extends State<AddPinDialog> {
         ),
         ElevatedButton(
           onPressed: _loading ? null : _add,
+          style: ElevatedButton.styleFrom(
+            minimumSize: const Size(100, 44),
+          ),
           child: _loading
               ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.surface),
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppTheme.surface,
+                  ),
                 )
-              : const Text('Add'),
+              : const Text('Add Pin'),
         ),
       ],
     );

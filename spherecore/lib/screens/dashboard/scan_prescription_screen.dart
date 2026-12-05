@@ -6,13 +6,9 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../../services/prescription/prescription_ocr_service.dart';
 import '../../themes/app_theme.dart';
-import '../../widgets/sidebar.dart';
+import '../../widgets/sphere_ui.dart';
 import 'prescription_review_screen.dart';
 
-/// Capture/upload step of the prescription-to-reminder flow.
-///
-/// Handles image selection, permission denial, processing progress with
-/// useful status text, and every error state with a manual-entry fallback.
 class ScanPrescriptionScreen extends StatefulWidget {
   const ScanPrescriptionScreen({super.key});
 
@@ -30,8 +26,6 @@ class _ScanPrescriptionScreenState extends State<ScanPrescriptionScreen> {
   @override
   void initState() {
     super.initState();
-    // The user can only reach this screen by explicitly choosing to scan,
-    // so starting the camera straight away matches intent.
     WidgetsBinding.instance.addPostFrameCallback((_) => _pick(fromCamera: true));
   }
 
@@ -39,7 +33,7 @@ class _ScanPrescriptionScreenState extends State<ScanPrescriptionScreen> {
     setState(() {
       _error = null;
       _processing = true;
-      _status = fromCamera ? 'Opening camera…' : 'Opening gallery…';
+      _status = fromCamera ? 'Opening camera...' : 'Opening gallery...';
     });
 
     try {
@@ -68,7 +62,6 @@ class _ScanPrescriptionScreenState extends State<ScanPrescriptionScreen> {
 
       if (!mounted) return;
       if (file == null) {
-        // User cancelled — stay on the scan screen, no error.
         setState(() => _processing = false);
         return;
       }
@@ -84,7 +77,7 @@ class _ScanPrescriptionScreenState extends State<ScanPrescriptionScreen> {
       }
       setState(() {
         _preview = bytes;
-        _status = 'Enhancing prescription…';
+        _status = 'Enhancing prescription...';
       });
 
       await _runScan(bytes);
@@ -100,13 +93,12 @@ class _ScanPrescriptionScreenState extends State<ScanPrescriptionScreen> {
 
   Future<void> _runScan(Uint8List bytes) async {
     try {
-      setState(() => _status = 'Reading prescription…');
-      // Let the status render before the heavy pipeline + network call.
+      setState(() => _status = 'Reading prescription...');
       await Future<void>.delayed(const Duration(milliseconds: 50));
       final result = await PrescriptionOcrService.scan(bytes);
 
       if (!mounted) return;
-      setState(() => _status = 'Identifying medications…');
+      setState(() => _status = 'Identifying medications...');
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
       if (!mounted) return;
@@ -131,7 +123,6 @@ class _ScanPrescriptionScreenState extends State<ScanPrescriptionScreen> {
         _processing = false;
         _error = 'Something went wrong while reading the prescription. '
             'Please try again or use manual entry.';
-        // Never log image bytes or extracted medical data.
       });
     }
   }
@@ -181,7 +172,18 @@ class _ScanPrescriptionScreenState extends State<ScanPrescriptionScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppTheme.background,
       appBar: AppBar(
+        leading: Padding(
+          padding: const EdgeInsets.all(8),
+          child: SphereRoundIconButton(
+            icon: Icons.arrow_back_ios_new_rounded,
+            backgroundColor: AppTheme.surface,
+            iconColor: AppTheme.primary,
+            iconSize: 17,
+            onTap: () => Navigator.pop(context),
+          ),
+        ),
         title: const Text('Scan Prescription'),
       ),
       body: SafeArea(
@@ -190,95 +192,132 @@ class _ScanPrescriptionScreenState extends State<ScanPrescriptionScreen> {
     );
   }
 
-  // ------------------------------------------------------------ processing
-
   Widget _buildProcessing() {
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: _preview == null
-                ? Container(
-                    width: 180,
-                    height: 180,
-                    color: AppTheme.background,
-                    child: const Center(child: CircularProgressIndicator()),
-                  )
-                : Image.memory(
-                    _preview!,
-                    width: 220,
-                    height: 220,
-                    fit: BoxFit.cover,
-                  ),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: SphereFrostedCard(
+          padding: const EdgeInsets.all(28),
+          radius: 32,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: _preview == null
+                    ? Container(
+                        width: 190,
+                        height: 190,
+                        color: AppTheme.sageTint,
+                        child: const Center(
+                          child: CircularProgressIndicator(
+                            color: AppTheme.secondary,
+                          ),
+                        ),
+                      )
+                    : Image.memory(
+                        _preview!,
+                        width: 220,
+                        height: 220,
+                        fit: BoxFit.cover,
+                      ),
+              ),
+              const SizedBox(height: 24),
+              SphereStatusPill(
+                label: _status,
+                backgroundColor: AppTheme.sageTint,
+                textColor: AppTheme.primary,
+                dotColor: AppTheme.secondary,
+              ),
+              const SizedBox(height: 18),
+              const SizedBox(
+                width: 26,
+                height: 26,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.6,
+                  color: AppTheme.primary,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 28),
-          Text(_status, style: Theme.of(context).textTheme.bodyLarge),
-          const SizedBox(height: 18),
-          const SizedBox(
-            width: 26,
-            height: 26,
-            child: CircularProgressIndicator(strokeWidth: 2.5),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  // ------------------------------------------------------------------ idle
-
   Widget _buildIdle() {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
-        child: PremiumPanel(
+        child: SphereFrostedCard(
+          padding: const EdgeInsets.all(26),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Icon(
-                Icons.document_scanner_rounded,
-                size: 52,
-                color: AppTheme.secondary.withValues(alpha: 0.6),
+              const Center(
+                child: SphereIconBadge(
+                  icon: Icons.document_scanner_rounded,
+                  color: AppTheme.secondary,
+                  size: 68,
+                  iconSize: 32,
+                ),
               ),
-              const SizedBox(height: 14),
-              Text(
+              const SizedBox(height: 18),
+              const Text(
                 'Photograph the prescription',
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium,
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-              const SizedBox(height: 6),
-              Text(
+              const SizedBox(height: 8),
+              const Text(
                 'Lay the paper flat, avoid shadows, and fill the frame. '
                 'You will review everything before any reminder is created.',
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium,
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 13.5,
+                  color: AppTheme.labelSecondary,
+                ),
               ),
               const SizedBox(height: 22),
               if (_error != null) ...[
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: AppTheme.danger.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: AppTheme.danger.withValues(alpha: 0.2),
+                    ),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.error_outline_rounded,
-                          color: AppTheme.danger, size: 20),
+                      const Icon(
+                        Icons.error_outline_rounded,
+                        color: AppTheme.danger,
+                        size: 20,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           _error!,
                           style: const TextStyle(
-                              color: AppTheme.danger, fontSize: 13),
+                            fontFamily: 'Poppins',
+                            color: AppTheme.danger,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 18),
               ],
               ElevatedButton.icon(
                 onPressed: () => _pick(fromCamera: true),

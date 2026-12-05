@@ -1,20 +1,20 @@
-import 'dart:ui';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../services/auth_services.dart';
 import '../themes/app_theme.dart';
 import '../utils/toast.dart';
+import 'sphere_ui.dart';
 
 class AppLogoTitle extends StatelessWidget {
   const AppLogoTitle({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Image.asset('assets/images/logo_main.png', height: 30);
+    return Image.asset('assets/images/logo_main.png', height: 28);
   }
 }
 
-// Translucent frosted-glass bottom navigation bar — Apple tab bar style
 class AppBottomNav extends StatelessWidget {
   final String currentRoute;
 
@@ -30,20 +30,20 @@ class AppBottomNav extends StatelessWidget {
   ];
 
   static const _icons = [
-    Icons.square_rounded,
-    Icons.favorite_rounded,
-    Icons.tune_rounded,
-    Icons.alarm_rounded,
-    Icons.group_rounded,
-    Icons.person_rounded,
+    Icons.home_rounded,
+    Icons.bar_chart_rounded,
+    Icons.sports_esports_rounded,
+    Icons.medication_rounded,
+    Icons.people_outline_rounded,
+    Icons.person_outline_rounded,
   ];
 
   static const _labels = [
-    'Devices',
-    'Vitals',
-    'Control',
-    'Reminders',
-    'Members',
+    'Home',
+    'Statistic',
+    'Rover',
+    'Meds',
+    'Family',
     'Profile',
   ];
 
@@ -52,56 +52,56 @@ class AppBottomNav extends StatelessWidget {
     final idx = _routes.indexOf(currentRoute).clamp(0, _routes.length - 1);
     final bottomPad = MediaQuery.of(context).padding.bottom;
 
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: Container(
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.82),
-            border: Border(
-              top: BorderSide(
-                color: AppTheme.opaqueSeparator.withValues(alpha: 0.6),
-                width: 0.5,
-              ),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        14,
+        0,
+        14,
+        bottomPad > 0 ? bottomPad + 6 : 14,
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          color: AppTheme.pine,
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.22),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
             ),
-          ),
-          child: SafeArea(
-            top: false,
-            child: SizedBox(
-              height: 49 + bottomPad,
-              child: Row(
-                children: [
-                  for (var i = 0; i < _routes.length; i++)
-                    Expanded(
-                      child: _NavItem(
-                        icon: _icons[i],
-                        label: _labels[i],
-                        selected: i == idx,
-                        onTap: () {
-                          final route = _routes[i];
-                          if (route != currentRoute) {
-                            Navigator.pushReplacementNamed(context, route);
-                          }
-                        },
-                      ),
-                    ),
-                ],
+          ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            for (var i = 0; i < _routes.length; i++)
+              _PillNavItem(
+                icon: _icons[i],
+                label: _labels[i],
+                selected: i == idx,
+                onTap: () {
+                  final route = _routes[i];
+                  if (route != currentRoute) {
+                    HapticFeedback.selectionClick();
+                    Navigator.pushReplacementNamed(context, route);
+                  }
+                },
               ),
-            ),
-          ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _NavItem extends StatelessWidget {
+class _PillNavItem extends StatelessWidget {
   final IconData icon;
   final String label;
   final bool selected;
   final VoidCallback onTap;
 
-  const _NavItem({
+  const _PillNavItem({
     required this.icon,
     required this.label,
     required this.selected,
@@ -110,27 +110,41 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppTheme.accent : AppTheme.labelTertiary;
-
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return SphereTapScale(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 4),
-        child: Column(
+      pressedScale: 0.92,
+      haptic: false,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        padding: EdgeInsets.symmetric(
+          horizontal: selected ? 14 : 11,
+          vertical: 10,
+        ),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, color: color, size: 24),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                color: color,
-                letterSpacing: 0.1,
-              ),
+            Icon(
+              icon,
+              size: 19,
+              color: AppTheme.pine,
             ),
+            if (selected) ...[
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.pine,
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -139,15 +153,16 @@ class _NavItem extends StatelessWidget {
 }
 
 class AppLogoutButton extends StatelessWidget {
-  const AppLogoutButton({super.key});
+  final bool onHero;
+
+  const AppLogoutButton({super.key, this.onHero = false});
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
+    return SphereRoundIconButton(
       tooltip: 'Sign Out',
-      icon: const Icon(Icons.logout_rounded, size: 20),
-      color: AppTheme.accent,
-      onPressed: () async {
+      icon: Icons.logout_rounded,
+      onTap: () async {
         await AuthService.logout();
         if (!context.mounted) return;
         Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
@@ -158,23 +173,21 @@ class AppLogoutButton extends StatelessWidget {
 }
 
 class AppUserAvatar extends StatelessWidget {
-  const AppUserAvatar({super.key});
+  final bool onHero;
+
+  const AppUserAvatar({super.key, this.onHero = false});
 
   @override
   Widget build(BuildContext context) {
     final email = FirebaseAuth.instance.currentUser?.email;
-    return Tooltip(
-      message: email ?? 'Profile',
-      child: IconButton(
-        icon: const Icon(Icons.account_circle_rounded),
-        color: AppTheme.accent,
-        onPressed: () => Navigator.pushReplacementNamed(context, '/profile'),
-      ),
+    return SphereRoundIconButton(
+      tooltip: email ?? 'Profile',
+      icon: Icons.person_outline_rounded,
+      onTap: () => Navigator.pushReplacementNamed(context, '/profile'),
     );
   }
 }
 
-// Apple-style inset grouped card — white surface on grey background
 class AppleCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -183,30 +196,20 @@ class AppleCard extends StatelessWidget {
   const AppleCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.symmetric(
-      horizontal: AppTheme.sp16,
-      vertical: AppTheme.sp12,
-    ),
+    this.padding = const EdgeInsets.all(16),
     this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppTheme.surface,
-      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        splashColor: AppTheme.accent.withValues(alpha: 0.06),
-        highlightColor: AppTheme.accent.withValues(alpha: 0.04),
-        child: Padding(padding: padding, child: child),
-      ),
+    return SphereFrostedCard(
+      padding: padding,
+      onTap: onTap,
+      child: child,
     );
   }
 }
 
-// Deprecated alias kept for backward compat with existing screens
 class PremiumPanel extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -214,35 +217,48 @@ class PremiumPanel extends StatelessWidget {
   const PremiumPanel({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(AppTheme.sp16),
+    this.padding = const EdgeInsets.all(16),
   });
 
   @override
   Widget build(BuildContext context) {
-    return AppleCard(padding: padding, child: child);
+    return SphereFrostedCard(padding: padding, child: child);
   }
 }
 
-// Section header — iOS grouped table style ("DEVICES" above a group)
 class SectionHeader extends StatelessWidget {
   final String title;
+  final String? trailing;
 
-  const SectionHeader(this.title, {super.key});
+  const SectionHeader(this.title, {super.key, this.trailing});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppTheme.sp16, AppTheme.sp20, AppTheme.sp16, AppTheme.sp8,
-      ),
-      child: Text(
-        title.toUpperCase(),
-        style: const TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w400,
-          letterSpacing: 0.07,
-          color: AppTheme.labelSecondary,
-        ),
+      padding: const EdgeInsets.fromLTRB(2, 16, 2, 10),
+      child: Row(
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 15.5,
+              fontWeight: FontWeight.w500,
+              color: Colors.white,
+            ),
+          ),
+          const Spacer(),
+          if (trailing != null)
+            Text(
+              trailing!,
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 12,
+                fontWeight: FontWeight.w400,
+                color: Colors.white.withValues(alpha: 0.72),
+              ),
+            ),
+        ],
       ),
     );
   }
