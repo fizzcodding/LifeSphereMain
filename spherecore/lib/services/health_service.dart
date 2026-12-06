@@ -49,7 +49,12 @@ class HealthService {
     if (_uid == null) return;
     final ref = _db.ref('users/$_uid/vital32/diet/$meal');
     final snap = await ref.get();
-    final list = snap.exists ? List<String>.from(snap.value as List) : [];
+    final raw = snap.value;
+    final list = raw is List
+        ? raw.where((e) => e != null).map((e) => e.toString()).toList()
+        : raw is Map
+            ? raw.values.where((e) => e != null).map((e) => e.toString()).toList()
+            : <String>[];
     list.add(item);
     await ref.set(list);
   }
@@ -59,7 +64,12 @@ class HealthService {
     final ref = _db.ref('users/$_uid/vital32/diet/$meal');
     final snap = await ref.get();
     if (!snap.exists) return;
-    final list = List<String>.from(snap.value as List);
+    final raw = snap.value;
+    final list = raw is List
+        ? raw.where((e) => e != null).map((e) => e.toString()).toList()
+        : raw is Map
+            ? raw.values.where((e) => e != null).map((e) => e.toString()).toList()
+            : <String>[];
     if (index < 0 || index >= list.length) return;
     list.removeAt(index);
     await ref.set(list);

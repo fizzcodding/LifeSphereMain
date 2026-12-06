@@ -93,15 +93,57 @@ class _AppBootstrapState extends State<AppBootstrap> {
                     title: 'SphereCore',
                     themeMode: theme,
                     theme: AppTheme.lightTheme,
-                    home: user == null ? const LoginScreen() : const DashboardScreen(),
-                    routes: {
-                      '/login': (_) => const LoginScreen(),
-                      '/reminders': (_) => const ReminderScreen(),
-                      '/dashboard': (_) => const DashboardScreen(),
-                      '/profile': (_) => const ProfileScreen(),
-                      '/vital32': (_) => const Vital32Screen(),
-                      '/members': (_) => const MembersScreen(),
-                      '/control': (_) => const ControlScreen(),
+                    initialRoute: user == null ? '/login' : '/dashboard',
+                    onGenerateRoute: (settings) {
+                      final page = switch (settings.name) {
+                        '/login' => const LoginScreen(),
+                        '/reminders' => const ReminderScreen(),
+                        '/dashboard' => const DashboardScreen(),
+                        '/profile' => const ProfileScreen(),
+                        '/vital32' => const Vital32Screen(),
+                        '/members' => const MembersScreen(),
+                        '/control' => const ControlScreen(),
+                        _ => user == null
+                            ? const LoginScreen()
+                            : const DashboardScreen(),
+                      };
+                      final dir = settings.arguments is int
+                          ? settings.arguments as int
+                          : 0;
+                      if (dir == 0) {
+                        return MaterialPageRoute(
+                          settings: settings,
+                          builder: (_) => page,
+                        );
+                      }
+                      return PageRouteBuilder(
+                        settings: settings,
+                        transitionDuration: const Duration(milliseconds: 280),
+                        reverseTransitionDuration:
+                            const Duration(milliseconds: 240),
+                        pageBuilder: (_, _, _) => page,
+                        transitionsBuilder: (_, animation, _, child) {
+                          final curved = CurvedAnimation(
+                            parent: animation,
+                            curve: Curves.easeOutCubic,
+                          );
+                          final slide = Tween<Offset>(
+                            begin: Offset(dir > 0 ? 0.24 : -0.24, 0),
+                            end: Offset.zero,
+                          ).animate(curved);
+                          final fade = Tween<double>(
+                            begin: 0.78,
+                            end: 1.0,
+                          ).animate(curved);
+                          return FadeTransition(
+                            opacity: fade,
+                            child: SlideTransition(
+                              position: slide,
+                              child: child,
+                            ),
+                          );
+                        },
+                      );
                     },
                   );
                 },

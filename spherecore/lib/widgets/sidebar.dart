@@ -84,7 +84,11 @@ class AppBottomNav extends StatelessWidget {
                   final route = _routes[i];
                   if (route != currentRoute) {
                     HapticFeedback.selectionClick();
-                    Navigator.pushReplacementNamed(context, route);
+                    Navigator.pushReplacementNamed(
+                      context,
+                      route,
+                      arguments: i > idx ? 1 : -1,
+                    );
                   }
                 },
               ),

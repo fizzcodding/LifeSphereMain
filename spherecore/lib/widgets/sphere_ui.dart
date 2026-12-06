@@ -16,72 +16,146 @@ class SphereAmbientBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (lightCanvas) {
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Color(0xFFECEFF7),
-                  Color(0xFFF5F6FA),
-                  Color(0xFFF9F8F6),
-                ],
+    final bg = lightCanvas
+        ? Stack(
+            fit: StackFit.expand,
+            children: [
+              Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0xFFECEFF7),
+                      Color(0xFFF5F6FA),
+                      Color(0xFFF9F8F6),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
-          child,
-        ],
-      );
-    }
+              child,
+            ],
+          )
+        : Stack(
+            fit: StackFit.expand,
+            children: [
+              Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    stops: [0.0, 0.38, 0.72, 1.0],
+                    colors: [
+                      Color(0xFF7080A3),
+                      Color(0xFF394973),
+                      Color(0xFF212C4D),
+                      Color(0xFF4A6282),
+                    ],
+                  ),
+                ),
+              ),
+              Positioned(
+                top: -60,
+                right: -50,
+                child: _SoftMist(
+                  size: 260,
+                  color: const Color(0xFFB4C0D8).withValues(alpha: 0.44),
+                ),
+              ),
+              Positioned(
+                top: 220,
+                left: -70,
+                child: _SoftMist(
+                  size: 240,
+                  color: const Color(0xFF17203B).withValues(alpha: 0.52),
+                ),
+              ),
+              Positioned(
+                bottom: -40,
+                right: -40,
+                child: _SoftMist(
+                  size: 280,
+                  color: const Color(0xFF5C4E4E).withValues(alpha: 0.32),
+                ),
+              ),
+              child,
+            ],
+          );
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              stops: [0.0, 0.38, 0.72, 1.0],
-              colors: [
-                Color(0xFF7080A3),
-                Color(0xFF394973),
-                Color(0xFF212C4D),
-                Color(0xFF4A6282),
-              ],
-            ),
-          ),
-        ),
-        Positioned(
-          top: -60,
-          right: -50,
-          child: _SoftMist(
-            size: 260,
-            color: const Color(0xFFB4C0D8).withValues(alpha: 0.44),
-          ),
-        ),
-        Positioned(
-          top: 220,
-          left: -70,
-          child: _SoftMist(
-            size: 240,
-            color: const Color(0xFF17203B).withValues(alpha: 0.52),
-          ),
-        ),
-        Positioned(
-          bottom: -40,
-          right: -40,
-          child: _SoftMist(
-            size: 280,
-            color: const Color(0xFF5C4E4E).withValues(alpha: 0.32),
-          ),
-        ),
-        child,
-      ],
+    return _SphereRouteSwipeLayer(child: bg);
+  }
+}
+
+class _SphereRouteSwipeLayer extends StatefulWidget {
+  final Widget child;
+
+  const _SphereRouteSwipeLayer({required this.child});
+
+  @override
+  State<_SphereRouteSwipeLayer> createState() => _SphereRouteSwipeLayerState();
+}
+
+class _SphereRouteSwipeLayerState extends State<_SphereRouteSwipeLayer> {
+  static const _routes = [
+    '/dashboard',
+    '/vital32',
+    '/control',
+    '/reminders',
+    '/members',
+    '/profile',
+  ];
+
+  double _dragDx = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = ModalRoute.of(context)?.settings.name;
+    final idx = current == null ? -1 : _routes.indexOf(current);
+    if (idx < 0) return widget.child;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragStart: (_) => _dragDx = 0,
+      onHorizontalDragUpdate: (details) {
+        final next = _dragDx + details.delta.dx;
+        final canGoRight = idx < _routes.length - 1;
+        final canGoLeft = idx > 0;
+        if ((next < 0 && !canGoRight) || (next > 0 && !canGoLeft)) {
+          setState(() => _dragDx = next * 0.25);
+        } else {
+          setState(() => _dragDx = next);
+        }
+      },
+      onHorizontalDragCancel: () => setState(() => _dragDx = 0),
+      onHorizontalDragEnd: (details) {
+        final velocity = details.primaryVelocity ?? 0;
+        final swipeLeft = velocity < -380 || _dragDx < -75;
+        final swipeRight = velocity > 380 || _dragDx > 75;
+        setState(() => _dragDx = 0);
+        if (swipeLeft && idx < _routes.length - 1) {
+          HapticFeedback.selectionClick();
+          Navigator.pushReplacementNamed(
+            context,
+            _routes[idx + 1],
+            arguments: 1,
+          );
+        } else if (swipeRight && idx > 0) {
+          HapticFeedback.selectionClick();
+          Navigator.pushReplacementNamed(
+            context,
+            _routes[idx - 1],
+            arguments: -1,
+          );
+        }
+      },
+      child: AnimatedSlide(
+        offset: Offset((_dragDx * 0.00055).clamp(-0.045, 0.045), 0),
+        duration: _dragDx == 0
+            ? const Duration(milliseconds: 220)
+            : Duration.zero,
+        curve: Curves.easeOutCubic,
+        child: widget.child,
+      ),
     );
   }
 }

@@ -42,14 +42,14 @@ class _Vital32ScreenState extends State<Vital32Screen> {
         child: StreamBuilder(
           stream: _svc.vitalsStream(),
           builder: (context, snap) {
-            final data = snap.data?.snapshot.value as Map? ?? {};
+            final data = _asMap(snap.data?.snapshot.value);
             final steps = _val(data, 'steps');
             final hr = _val(data, 'hr');
             final spo2 = _val(data, 'spo2');
-            final temp = _val(data, 'temp').toDouble();
+            final temp = _doubleVal(data, 'temp');
             final hydration = _val(data, 'hydration');
-            final tips = data['aiSuggestions'] as Map? ?? {};
-            final diet = data['diet'] as Map? ?? {};
+            final tips = _asStringList(data['aiSuggestions']);
+            final diet = _asMap(data['diet']);
 
             return CustomScrollView(
               slivers: [
@@ -136,13 +136,37 @@ class _Vital32ScreenState extends State<Vital32Screen> {
     );
   }
 
-  int _val(Map data, String key) {
-    final v = data[key];
-    if (v is Map && v['currently'] is num) {
-      return (v['currently'] as num).toInt();
+  Map _asMap(dynamic v) => v is Map ? v : const {};
+
+  List<String> _asStringList(dynamic v) {
+    if (v is List) {
+      return v
+          .where((e) => e != null && e.toString().trim().isNotEmpty)
+          .map((e) => e.toString())
+          .toList();
     }
-    return 0;
+    if (v is Map) {
+      return v.values
+          .where((e) => e != null && e.toString().trim().isNotEmpty)
+          .map((e) => e.toString())
+          .toList();
+    }
+    return const [];
   }
+
+  double _doubleVal(Map data, String key) {
+    final v = data[key];
+    if (v is num) return v.toDouble();
+    if (v is String) return double.tryParse(v) ?? 0.0;
+    if (v is Map) {
+      final c = v['currently'];
+      if (c is num) return c.toDouble();
+      if (c is String) return double.tryParse(c) ?? 0.0;
+    }
+    return 0.0;
+  }
+
+  int _val(Map data, String key) => _doubleVal(data, key).round();
 
   Widget _statTile({
     required String title,
@@ -303,7 +327,7 @@ class _Vital32ScreenState extends State<Vital32Screen> {
     );
   }
 
-  Widget _aiInsights(Map tips) {
+  Widget _aiInsights(List<String> tips) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -369,7 +393,7 @@ class _Vital32ScreenState extends State<Vital32Screen> {
             ),
           )
         else
-          ...tips.values.map(
+          ...tips.map(
             (tip) => Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: SphereFrostedCard(
@@ -412,21 +436,21 @@ class _Vital32ScreenState extends State<Vital32Screen> {
           'Breakfast',
           Icons.wb_sunny_outlined,
           AppTheme.badgeOrange,
-          diet['breakfast'] ?? [],
+          _asStringList(diet['breakfast']),
         ),
         _mealTile(
           'lunch',
           'Lunch',
           Icons.light_mode_outlined,
           AppTheme.badgeAmber,
-          diet['lunch'] ?? [],
+          _asStringList(diet['lunch']),
         ),
         _mealTile(
           'dinner',
           'Dinner',
           Icons.nightlight_outlined,
           AppTheme.pine,
-          diet['dinner'] ?? [],
+          _asStringList(diet['dinner']),
         ),
       ],
     );
